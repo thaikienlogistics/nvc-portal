@@ -46,6 +46,68 @@
   };
   $("b-thoat").onclick = async () => { clearInterval(S.hen); await sb.auth.signOut(); location.reload(); };
 
+  // ── 🔔 BÁO ĐIỆN THOẠI (Web Push): bật 1 lần trên mỗi máy. App kho gửi khi có đơn mới / đổi / huỷ, thiếu hàng, phản hồi.
+  // iPhone chỉ nhận khi trang đã "Thêm vào MH chính" và mở từ biểu tượng đó (giới hạn của Apple).
+  const hoTroTb = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && !!CFG.vapidKey;
+  const laIphone = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
+    && !(navigator.standalone || matchMedia("(display-mode: standalone)").matches);
+  const khoaVapid = () => {
+    const s = CFG.vapidKey.replace(/-/g, "+").replace(/_/g, "/"), b = atob(s + "=".repeat((4 - (s.length % 4)) % 4));
+    return Uint8Array.from(b, (c) => c.charCodeAt(0));
+  };
+  async function dangKyTb(hoi) {
+    const reg = await navigator.serviceWorker.register("sw.js");
+    await navigator.serviceWorker.ready;
+    if (Notification.permission !== "granted") {
+      if (!hoi || (await Notification.requestPermission()) !== "granted") return false;
+    }
+    const sub = (await reg.pushManager.getSubscription())
+      || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: khoaVapid() }));
+    const { error } = await sb.rpc("nvc_dang_ky_tb", { p: sub.toJSON() });
+    if (error) throw error;
+    return true;
+  }
+  async function dangKyCu() {
+    const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    return reg && Notification.permission === "granted" ? reg.pushManager.getSubscription() : null;
+  }
+  async function veTb() {
+    const b = $("b-tb");
+    if (!hoTroTb()) { b.classList.toggle("hidden", !laIphone()); return; }
+    const sub = await dangKyCu();
+    b.classList.remove("hidden"); b.classList.toggle("bat", !!sub);
+    b.textContent = sub ? "🔔 Đã bật" : Notification.permission === "denied" ? "🔕 Bị chặn" : "🔔 Bật thông báo";
+    b.title = sub ? "Máy này đang nhận thông báo — bấm để tắt" : "Báo về máy / điện thoại này khi có đơn mới, thay đổi, thiếu hàng";
+  }
+  $("b-tb").onclick = async () => {
+    if (!hoTroTb()) {
+      toast(laIphone() ? "iPhone: bấm nút Chia sẻ ⬆ → \"Thêm vào MH chính\", mở trang từ biểu tượng đó rồi bấm 🔔 lần nữa"
+        : "Trình duyệt này không hỗ trợ thông báo — dùng Chrome / Edge / Safari mới", 9000);
+      return;
+    }
+    if (Notification.permission === "denied") {
+      toast("Thông báo đang bị chặn: bấm biểu tượng 🔒 cạnh địa chỉ trang → Thông báo → Cho phép, rồi tải lại trang", 9000);
+      return;
+    }
+    const sub = await dangKyCu();
+    if (sub) {
+      if (!confirm("Tắt thông báo trên máy này?")) return;
+      await sb.rpc("nvc_huy_tb", { p_endpoint: sub.endpoint }); await sub.unsubscribe();
+      toast("🔕 Đã tắt thông báo trên máy này"); veTb();
+      return;
+    }
+    try { if (await dangKyTb(true)) toast("🔔 Đã bật — đơn mới / thay đổi / thiếu hàng sẽ báo về máy này", 5000); }
+    catch (e) { toast("Không bật được thông báo: " + (e.message || e), 8000); }
+    veTb();
+  };
+  async function ganTb() {               // vào app: máy đã cho phép thì đăng ký lại (endpoint có thể đổi) — không hỏi gì
+    if (hoTroTb()) { try { await dangKyTb(false); } catch (e) { /* lần mở sau thử lại */ } }
+    veTb();
+  }
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (e) => { if (e.data === "tai-lai") $("b-tai-lai").click(); });
+  }
+
   // 🏭 Tài khoản KHO (nhân viên kho): chỉ tab ⚠ Thiếu hàng — báo / xác nhận thiếu hàng của MỌI nhà xe
   function vaoKho(kho) {
     S.tk = kho; S.kho = true;
@@ -55,6 +117,7 @@
     $("man-dn").classList.add("hidden"); $("man-chinh").classList.remove("hidden");
     datHdr(); moTab("thieu", false);
     window.thieuVao(true);
+    ganTb();
   }
 
   async function vaoApp() {
@@ -82,6 +145,7 @@
     taiThem();
     taiPhanHoi();
     window.thieuVao(false);
+    ganTb();
     clearInterval(S.hen);
     // Tự làm mới 3 phút / lần khi đang mở: chỉ lấy phần đổi; phản hồi chỉ tải lại khi còn phản hồi chờ kho trả lời (ít truyền tải)
     S.hen = setInterval(() => {

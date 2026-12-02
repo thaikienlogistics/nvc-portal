@@ -49,6 +49,7 @@ header .wrap{display:flex;align-items:center;gap:12px;min-height:58px;flex-wrap:
 .logo small{opacity:.85;font-size:.78rem}
 header .phai{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 header .nut{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff;min-height:34px}
+header #b-tb:not(.bat){background:#ffb300;border-color:#ffb300;color:#1d2633}
 .tab{display:flex;gap:4px;margin:14px 0 10px;border-bottom:1px solid var(--border)}
 .tab button{border:0;background:none;padding:9px 14px;border-bottom:3px solid transparent;font-weight:600;color:var(--muted)}
 .tab button.on{color:var(--accent);border-bottom-color:var(--accent)}
@@ -276,6 +277,7 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
   <header><div class="wrap">
     <div class="logo"><b id="h-ten">Đơn giao nhà xe</b><small id="h-cap-nhat">…</small></div>
     <div class="phai">
+      <button class="nut hidden" id="b-tb" type="button">🔔 Bật thông báo</button>
       <button class="nut" id="b-tai-lai" title="Tải lại (chỉ lấy phần mới thay đổi)">↻ Tải lại</button>
       <button class="nut" id="b-thoat">Đăng xuất</button>
     </div>
@@ -404,9 +406,9 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261202-10"></script>
-<script src="excel.js?v=20261202-10"></script>
-<script src="app.js?v=20261202-10"></script>
-<script src="thieu.js?v=20261202-10"></script>
+<script src="config.js?v=20261202-11"></script>
+<script src="excel.js?v=20261202-11"></script>
+<script src="app.js?v=20261202-11"></script>
+<script src="thieu.js?v=20261202-11"></script>
 </body>
 </html>
