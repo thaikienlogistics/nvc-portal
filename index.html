@@ -26,12 +26,63 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 .hidden{display:none!important}
 .wrap{max-width:1280px;margin:0 auto;padding:0 16px}
-/* đăng nhập */
-.login{min-height:100vh;display:grid;place-items:center;padding:24px 16px}
-.login-box{width:min(380px,100%);background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:26px 22px;
-  box-shadow:0 10px 30px rgba(15,23,42,.08)}
-.login-box h1{margin:0 0 4px;font-size:1.25rem}
-.login-box p{margin:0 0 18px;color:var(--muted);font-size:.9rem}
+/* đăng nhập — nền động (mảng sáng trôi, tuyến đường, xe tải chạy, thùng hàng bay) + thẻ kính mờ. Giảm chuyển động → đứng yên. */
+.login{position:relative;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px;overflow:hidden;
+  background:radial-gradient(900px 520px at 12% 8%,#2a78d6 0,transparent 62%),radial-gradient(760px 460px at 92% 18%,#6d4dff 0,transparent 58%),
+    linear-gradient(160deg,#061331 0%,#0c2865 48%,#16449c 100%)}
+.dn-nen{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.dn-dom{position:absolute;border-radius:50%;filter:blur(46px);opacity:.5;animation:dn-troi 18s ease-in-out infinite alternate}
+.dn-dom.d1{width:420px;height:420px;left:-140px;top:-90px;background:#3d8bff}
+.dn-dom.d2{width:360px;height:360px;right:-110px;top:22%;background:#8b5cf6;animation-duration:23s}
+.dn-dom.d3{width:320px;height:320px;left:34%;bottom:-150px;background:#14b8a6;animation-duration:27s}
+@keyframes dn-troi{50%{transform:translate(46px,-34px) scale(1.12)}100%{transform:translate(-34px,26px) scale(.94)}}
+.dn-luoi{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);background-size:46px 46px;
+  -webkit-mask-image:radial-gradient(ellipse at center,#000 25%,transparent 72%);mask-image:radial-gradient(ellipse at center,#000 25%,transparent 72%)}
+.dn-tuyen{position:absolute;left:0;top:14%;width:100%;height:42%;opacity:.55}
+.dn-tuyen path{fill:none;stroke:#9cc3ff;stroke-width:2;stroke-dasharray:10 12;animation:dn-net 3s linear infinite}
+.dn-tuyen circle{fill:#ffcf70;animation:dn-nhay 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.dn-tuyen circle:nth-of-type(2){animation-delay:.8s} .dn-tuyen circle:nth-of-type(3){animation-delay:1.6s}
+@keyframes dn-net{to{stroke-dashoffset:-44}}
+@keyframes dn-nhay{50%{transform:scale(1.8);opacity:.45}}
+.dn-duong{position:absolute;left:0;right:0;bottom:7%;height:70px}
+.dn-duong::before{content:"";position:absolute;left:0;right:0;bottom:12px;height:2px;background:rgba(255,255,255,.2)}
+.dn-vach{position:absolute;left:0;right:0;bottom:4px;height:3px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.6) 0 26px,transparent 26px 54px);
+  animation:dn-vach 1s linear infinite}
+@keyframes dn-vach{to{background-position:-54px 0}}
+.dn-xe{position:absolute;bottom:13px;left:-150px;width:128px;animation:dn-chay 10s linear infinite}
+.dn-xe svg{display:block;width:100%;filter:drop-shadow(0 8px 14px rgba(0,0,0,.4))}
+.dn-xe .dn-banh{transform-box:fill-box;transform-origin:center;animation:quay .55s linear infinite}
+@keyframes dn-chay{0%{transform:translateX(0)}100%{transform:translateX(calc(100vw + 300px))}}
+.dn-hop{position:absolute;bottom:-40px;width:24px;height:24px;border-radius:6px;opacity:.7;
+  background:linear-gradient(135deg,#ffd27a,#f59e0b);box-shadow:inset 0 -4px 0 rgba(0,0,0,.14);animation:dn-bay 15s linear infinite}
+.dn-hop.h1{left:8%} .dn-hop.h2{left:27%;width:18px;height:18px;animation-delay:-5s;animation-duration:19s}
+.dn-hop.h3{left:64%;animation-delay:-9s} .dn-hop.h4{left:86%;width:20px;height:20px;animation-delay:-2s;animation-duration:17s}
+@keyframes dn-bay{0%{transform:translateY(0) rotate(0);opacity:0}10%{opacity:.7}100%{transform:translateY(-110vh) rotate(300deg);opacity:0}}
+.login-box{position:relative;z-index:1;width:min(400px,100%);border-radius:22px;padding:30px 24px 20px;color:var(--text);
+  background:color-mix(in srgb,var(--surface) 90%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+  border:1px solid rgba(255,255,255,.35);box-shadow:0 30px 80px rgba(2,8,28,.5);animation:dn-hien .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes dn-hien{from{opacity:0;transform:translateY(22px) scale(.97)}}
+.dn-logo{position:relative;width:66px;height:66px;margin:0 auto 14px;border-radius:19px;display:grid;place-items:center;
+  background:linear-gradient(135deg,#2a78d6,#1b4fb0);box-shadow:0 12px 30px rgba(42,120,214,.55)}
+.dn-logo svg{width:40px;height:40px}
+.dn-logo::after{content:"";position:absolute;inset:-7px;border-radius:24px;border:2px solid rgba(42,120,214,.55);animation:dn-vong 2.4s ease-out infinite}
+@keyframes dn-vong{0%{transform:scale(.88);opacity:.9}100%{transform:scale(1.3);opacity:0}}
+.login-box h1{margin:0;text-align:center;font-size:1.4rem;letter-spacing:.2px}
+.dn-phu{margin:4px 0 20px;text-align:center;color:var(--muted);font-size:.9rem}
+.dn-mk{position:relative;display:flex}
+.dn-mk input{flex:1;min-width:0;padding-right:46px}
+.dn-mk button{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;padding:6px 10px;font-size:1.05rem;
+  color:var(--muted);border-radius:8px}
+.login-box .o input:focus{outline:none;border-color:var(--accent-2);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent-2) 22%,transparent)}
+.dn-nut{min-height:46px;margin-top:6px;font-size:1rem;border:0;background:linear-gradient(90deg,#1b4fb0,#2a78d6,#1b4fb0);background-size:200% 100%;
+  box-shadow:0 10px 24px rgba(27,79,176,.35);transition:background-position .5s,transform .15s}
+.dn-nut:hover{background-position:100% 0} .dn-nut:active{transform:translateY(1px)}
+.dn-meo{margin-top:6px;color:var(--muted);font-size:.84rem} .dn-meo summary{cursor:pointer;padding:4px 0}
+.dn-meo p{margin:4px 0 0}
+.login-box.lac{animation:dn-lac .42s}
+@keyframes dn-lac{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+@media (prefers-reduced-motion:reduce){.login *,.login{animation:none!important;transition:none!important}.dn-xe{left:12%}}
 .o{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:.85rem;color:var(--muted)}
 .o input,.o select,.o textarea{padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:1rem}
 .nut{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:10px;
@@ -50,6 +101,11 @@ header .wrap{display:flex;align-items:center;gap:12px;min-height:58px;flex-wrap:
 header .phai{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 header .nut{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff;min-height:34px}
 header #b-tb:not(.bat){background:#ffb300;border-color:#ffb300;color:#1d2633}
+/* kho: chọn nhà xe để xem; nút chỉ nhà xe mới bấm được (ghi nhận / phản hồi) thì ẩn */
+#h-nvc{min-height:34px;max-width:46vw;padding:0 10px;border-radius:10px;border:1px solid rgba(255,255,255,.4);
+  background:rgba(255,255,255,.16);color:#fff;font-weight:700}
+#h-nvc option{color:#1d2633;background:#fff}
+body.la-kho #b-ghi-nhan,body.la-kho #b-bo-ghi,body.la-kho #ct-ghi,body.la-kho #ct-bo,body.la-kho #ct-phan-hoi{display:none!important}
 .tab{display:flex;gap:4px;margin:14px 0 10px;border-bottom:1px solid var(--border)}
 .tab button{border:0;background:none;padding:9px 14px;border-bottom:3px solid transparent;font-weight:600;color:var(--muted)}
 .tab button.on{color:var(--accent);border-bottom-color:var(--accent)}
@@ -70,9 +126,10 @@ header #b-tb:not(.bat){background:#ffb300;border-color:#ffb300;color:#1d2633}
 .nhanh{display:flex;gap:4px;flex-wrap:wrap}
 .nhanh button{padding:6px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface);font-size:.82rem}
 .nhanh button.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.mb-o{display:flex;gap:6px}
-.mb-o input{flex:1;min-width:0}
-.mb-o .nut{min-height:0;padding:0 10px;font-size:.82rem;white-space:nowrap;color:var(--text)}
+/* ô mã bill + 2 nút: ô nhập luôn đủ rộng (≥ 9em), nút tự xuống hàng khi thiếu chỗ — trước đây 2 nút ép ô còn 1 vạch */
+.mb-o{display:flex;flex-wrap:wrap;gap:6px}
+.mb-o input{flex:1 1 9em;min-width:9em}
+.mb-o .nut{flex:0 0 auto;min-height:40px;padding:0 10px;font-size:.82rem;white-space:nowrap;color:var(--text)}
 .hanh-dong{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;padding:8px 12px;background:var(--surface);
   border:1px solid var(--border);border-radius:12px}
 .hanh-dong .chu{flex:1;min-width:180px;font-size:.85rem;color:var(--muted)}
@@ -235,9 +292,16 @@ dialog.hop.rong{width:min(1000px,calc(100% - 24px))}
 .trong-nho{color:var(--muted);font-size:.85rem;margin:0}
 .form-th{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 12px;margin-top:10px}
 .form-th .rong2{grid-column:1/-1}
-.th-sua{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1.3fr) 84px 72px 34px;gap:6px;margin-bottom:6px;align-items:center}
+.th-sua{display:grid;grid-template-columns:150px minmax(0,1fr) 150px minmax(0,1.3fr) 78px 70px 34px;gap:6px;margin-bottom:6px;align-items:center}
 .th-sua input{padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font-size:.9rem;min-width:0}
 .th-sua input:disabled{opacity:.6}
+.th-sua input.la{border-color:#e0a030;background:var(--amber-bg)}
+/* kho: tra đơn trên web → ⚠ báo thiếu ngay từ đơn */
+.th-tra{display:flex;flex-direction:column;gap:6px;margin:-2px 0 10px}
+.th-tra-dong{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 12px;background:var(--surface);
+  border:1px solid var(--border);border-radius:10px;font-size:.88rem}
+.th-tra-dong small{color:var(--muted)}
+.th-tra-dong .nut{min-height:34px}
 .th-sua-dau{font-size:.74rem;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:4px}
 .th-them-dong{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-top:4px}
 .th-them-dong details{flex:1;min-width:240px} .th-them-dong summary{cursor:pointer;padding:9px 0;color:var(--accent);font-weight:600;font-size:.9rem}
@@ -246,9 +310,9 @@ dialog.hop.rong{width:min(1000px,calc(100% - 24px))}
   .dong-th{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
   .dong-th .c2,.dong-th .c3{grid-column:1/-1} .dong-th .c4{grid-column:1/-1;grid-row:4} .dong-th .c5{grid-column:2;grid-row:1}
   .th-dong{grid-template-columns:1fr} .th-dau{display:none} .th-dong .nhan{display:block}
-  .th-sua{grid-template-columns:1fr 1fr 34px;grid-template-areas:"mb q x" "h h h" "sl dvt dvt";padding:8px;
+  .th-sua{grid-template-columns:1fr 1fr 34px;grid-template-areas:"mb q x" "mh h h" "sl dvt dvt";padding:8px;
     border:1px solid var(--border);border-radius:10px}
-  .th-sua .t-mb{grid-area:mb} .th-sua .t-q{grid-area:q} .th-sua .t-h{grid-area:h} .th-sua .t-sl{grid-area:sl}
+  .th-sua .t-mb{grid-area:mb} .th-sua .t-q{grid-area:q} .th-sua .t-mh{grid-area:mh} .th-sua .t-h{grid-area:h} .th-sua .t-sl{grid-area:sl}
   .th-sua .t-dvt{grid-area:dvt} .th-sua .nut-ph{grid-area:x} .th-sua-dau{display:none}
   dialog.hop.rong{width:calc(100% - 12px);max-height:calc(100vh - 12px);padding:12px}
 }
@@ -262,14 +326,39 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
 </head>
 <body>
 <section id="man-dn" class="login hidden">
+  <div class="dn-nen" aria-hidden="true">
+    <span class="dn-dom d1"></span><span class="dn-dom d2"></span><span class="dn-dom d3"></span>
+    <div class="dn-luoi"></div>
+    <svg class="dn-tuyen" viewBox="0 0 1200 300" preserveAspectRatio="none">
+      <path d="M-20 240 C 180 120, 320 300, 520 170 S 860 40, 1000 150 S 1160 250, 1240 120"/>
+      <circle cx="520" cy="170" r="6"/><circle cx="1000" cy="150" r="6"/><circle cx="180" cy="168" r="5"/>
+    </svg>
+    <span class="dn-hop h1"></span><span class="dn-hop h2"></span><span class="dn-hop h3"></span><span class="dn-hop h4"></span>
+    <div class="dn-duong"><span class="dn-vach"></span>
+      <div class="dn-xe"><svg viewBox="0 0 124 58">
+        <rect x="2" y="6" width="76" height="38" rx="5" fill="#fff"/><rect x="2" y="31" width="76" height="6" fill="#2a78d6"/>
+        <rect x="10" y="13" width="34" height="5" rx="2.5" fill="#1b4fb0" opacity=".85"/>
+        <path d="M78 16h22l15 15v13H78z" fill="#ffb300"/><path d="M84 20h14l10 10H84z" fill="#d6e8ff"/>
+        <rect x="112" y="35" width="7" height="4" rx="1.5" fill="#fff7c2"/><rect x="78" y="42" width="42" height="4" rx="2" fill="#0c2865"/>
+        <g class="dn-banh"><circle cx="24" cy="47" r="9" fill="#0d1b36"/><circle cx="24" cy="47" r="3.5" fill="#cbd5e1"/><rect x="23" y="39" width="2" height="16" fill="#94a3b8"/></g>
+        <g class="dn-banh"><circle cx="98" cy="47" r="9" fill="#0d1b36"/><circle cx="98" cy="47" r="3.5" fill="#cbd5e1"/><rect x="97" y="39" width="2" height="16" fill="#94a3b8"/></g>
+      </svg></div>
+    </div>
+  </div>
   <form id="f-dn" class="login-box" autocomplete="on">
-    <h1>🚚 Đơn giao nhà xe</h1>
-    <p>Đăng nhập bằng tài khoản kho cấp cho nhà xe của bạn. Máy / điện thoại này sẽ nhớ đăng nhập — trình duyệt hỏi
-      "Lưu mật khẩu" thì bấm Lưu. Điện thoại: menu trình duyệt → <b>Thêm vào màn hình chính</b> để mở như ứng dụng.</p>
+    <div class="dn-logo" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M8 18h30v22H8zM38 26h10l8 8v6H38z" fill="#fff"/>
+      <circle cx="18" cy="44" r="6" fill="#fff"/><circle cx="18" cy="44" r="2.5" fill="#1b4fb0"/>
+      <circle cx="46" cy="44" r="6" fill="#fff"/><circle cx="46" cy="44" r="2.5" fill="#1b4fb0"/></svg></div>
+    <h1>Đơn giao nhà xe</h1>
+    <p class="dn-phu">Xem đơn kho giao · ghi nhận · báo thiếu hàng</p>
     <label class="o">Tên đăng nhập<input id="dn-u" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
-    <label class="o">Mật khẩu<input id="dn-p" name="password" type="password" autocomplete="current-password" required></label>
-    <button class="nut chinh rong" id="dn-nut">Đăng nhập</button>
+    <label class="o">Mật khẩu<span class="dn-mk"><input id="dn-p" name="password" type="password" autocomplete="current-password" required>
+      <button type="button" id="dn-hien" aria-label="Hiện mật khẩu" title="Hiện / ẩn mật khẩu">👁</button></span></label>
+    <button class="nut chinh rong dn-nut" id="dn-nut">Đăng nhập</button>
     <p class="loi" id="dn-loi"></p>
+    <details class="dn-meo"><summary>💡 Mẹo dùng trên điện thoại</summary>
+      <p>Đăng nhập bằng tài khoản kho cấp cho nhà xe của bạn. Máy / điện thoại này sẽ nhớ đăng nhập — trình duyệt hỏi
+        "Lưu mật khẩu" thì bấm Lưu. Menu trình duyệt → <b>Thêm vào màn hình chính</b> để mở như ứng dụng.</p></details>
   </form>
 </section>
 
@@ -277,6 +366,7 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
   <header><div class="wrap">
     <div class="logo"><b id="h-ten">Đơn giao nhà xe</b><small id="h-cap-nhat">…</small></div>
     <div class="phai">
+      <select id="h-nvc" class="hidden" aria-label="Chọn nhà xe để xem" title="Kho: chọn nhà xe để xem đơn"></select>
       <button class="nut hidden" id="b-tb" type="button">🔔 Bật thông báo</button>
       <button class="nut" id="b-tai-lai" title="Tải lại (chỉ lấy phần mới thay đổi)">↻ Tải lại</button>
       <button class="nut" id="b-thoat">Đăng xuất</button>
@@ -342,7 +432,12 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
       <div class="loc">
         <label class="o hidden" id="th-o-nvc">Nhà xe<select id="th-nvc"><option value="">Tất cả nhà xe</option></select></label>
         <label class="o tim">Tìm (mã vụ, phiếu chốt, mã bill…)<input id="th-q" autocomplete="off" placeholder="Gõ mã vụ, mã phiếu chốt, mã bill…"></label>
-        <button class="nut chinh hidden" id="th-tao" type="button">➕ Báo thiếu hàng</button>
+        <button class="nut chinh" id="th-tao" type="button">➕ Báo thiếu hàng</button>
+      </div>
+      <div class="th-tra hidden" id="th-tra-o">
+        <label class="o tim" style="margin:0">🔎 Tra đơn để báo thiếu (mã bill / tên quán)<input id="th-tra" autocomplete="off"
+          placeholder="Gõ ≥ 3 ký tự — bấm ⚠ Báo thiếu ở đơn cần báo"></label>
+        <div id="th-tra-kq" class="th-tra"></div>
       </div>
       <div class="bang ds-th" id="th-ds"></div>
     </div>
@@ -361,6 +456,7 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
     <a class="nut" id="ct-ban-do" href="#" target="_blank" rel="noopener">🗺 Chỉ đường</a>
     <button type="button" class="nut" id="ct-chep">📋 Sao chép</button>
     <button type="button" class="nut" id="ct-phan-hoi">💬 Phản hồi kho</button>
+    <button type="button" class="nut" id="ct-thieu" title="Quán thiếu hàng: chọn mã hàng + số lượng + ảnh → kho xử lý">⚠ Báo hàng thiếu</button>
     <button type="button" class="nut xanh" id="ct-ghi">✓ Ghi nhận</button>
     <button type="button" class="nut hidden" id="ct-bo">↩ Bỏ ghi nhận</button>
   </div>
@@ -370,27 +466,28 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
   <form id="f-th">
     <div class="ct-dau"><h3 id="tht-tieu">➕ Báo thiếu hàng cho nhà xe</h3><button type="button" class="nut" id="tht-x" aria-label="Đóng">✕</button></div>
     <div class="form-th">
-      <label class="o">Nhà xe *<select id="tht-nvc"></select></label>
+      <label class="o" id="tht-o-nvc">Nhà xe *<select id="tht-nvc"></select></label>
       <label class="o">Mã phiếu chốt giao xe<input id="tht-chot" maxlength="80" autocomplete="off" placeholder="vd PC-021226-01"></label>
       <label class="o">Ngày giao xe<input id="tht-ngay" type="date"></label>
       <label class="o rong2">Ghi chú<input id="tht-gc" maxlength="1000" autocomplete="off" placeholder="Vd: quán báo thiếu 2 thùng khi nhận hàng…"></label>
     </div>
     <h4>📦 Các mã thiếu</h4>
-    <div class="th-sua th-sua-dau"><span>Mã bill</span><span>Quán</span><span>Mặt hàng / mã hàng</span><span>SL thiếu</span><span>ĐVT</span><span></span></div>
+    <div class="th-sua th-sua-dau"><span>Mã bill</span><span>Quán</span><span>Mã hàng</span><span>Tên hàng</span><span>SL thiếu</span><span>ĐVT</span><span></span></div>
     <div id="tht-ds"></div>
     <div class="th-them-dong">
       <button type="button" class="nut" id="tht-them">➕ Thêm mã</button>
       <details><summary>📋 Dán nhiều dòng từ Excel</summary>
-        <textarea id="tht-dan" rows="4" placeholder="Copy các cột từ Excel rồi dán — mỗi dòng: Mã bill ⇥ Mặt hàng ⇥ SL ⇥ ĐVT"></textarea>
+        <textarea id="tht-dan" rows="4" placeholder="Copy các cột từ Excel rồi dán — mỗi dòng: Mã bill ⇥ Mã hàng ⇥ SL (⇥ ĐVT)"></textarea>
         <button type="button" class="nut" id="tht-dan-nut">Thêm các dòng này</button></details>
     </div>
-    <h4>📷 Ảnh chứng từ <small>(nhiều ảnh, tự nén nhỏ trước khi tải lên)</small></h4>
+    <h4>📷 Ảnh chứng từ <small id="tht-anh-chu">(tối đa 3 ảnh, tự nén nhỏ trước khi tải lên)</small></h4>
     <div class="th-anh" id="tht-anh"></div>
     <p class="loi" id="tht-loi"></p>
     <div class="nut-hang"><button type="button" class="nut" id="tht-huy">Đóng</button><button class="nut chinh" id="tht-gui">📨 Gửi vụ cho nhà xe</button></div>
   </form>
 </dialog>
 <datalist id="th-ds-don"></datalist>
+<datalist id="ds-ma-hang"></datalist>
 <datalist id="ds-quan"></datalist>
 <datalist id="ds-dc"></datalist>
 <dialog id="d-ph" class="hop">
@@ -406,9 +503,9 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261202-11"></script>
-<script src="excel.js?v=20261202-11"></script>
-<script src="app.js?v=20261202-11"></script>
-<script src="thieu.js?v=20261202-11"></script>
+<script src="config.js?v=20261202-13"></script>
+<script src="excel.js?v=20261202-13"></script>
+<script src="app.js?v=20261202-13"></script>
+<script src="thieu.js?v=20261202-13"></script>
 </body>
 </html>

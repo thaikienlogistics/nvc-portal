@@ -23,7 +23,7 @@
   function el(tag, cls, chu) { const e = document.createElement(tag); if (cls) e.className = cls; if (chu != null) e.textContent = chu; return e; }
   let henToast = null;
   function toast(m, ms = 3500) { const t = $("toast"); t.textContent = m; t.classList.remove("hidden"); clearTimeout(henToast); henToast = setTimeout(() => t.classList.add("hidden"), ms); }
-  window.NVC = { sb, $, el, toast, gio, vn, so, khongDau, saoChep };   // dùng chung cho thieu.js
+  window.NVC = { sb, $, el, toast, gio, vn, so, khongDau, saoChep, don: S.rows };   // dùng chung cho thieu.js
 
   // ── ĐĂNG NHẬP (máy nhớ phiên — mở lại là vào luôn) ──
   function hienDn(loi = "") {
@@ -39,10 +39,19 @@
     $("dn-nut").disabled = true; $("dn-loi").textContent = "";
     const { error } = await sb.auth.signInWithPassword({ email: u.includes("@") ? u : `${u}@nvc.local`, password: p });
     $("dn-nut").disabled = false;
-    if (error) { $("dn-loi").textContent = /invalid/i.test(error.message) ? "Sai tên đăng nhập hoặc mật khẩu" : error.message; return; }
+    if (error) {
+      $("dn-loi").textContent = /invalid/i.test(error.message) ? "Sai tên đăng nhập hoặc mật khẩu" : error.message;
+      const f = $("f-dn"); f.classList.remove("lac"); void f.offsetWidth; f.classList.add("lac");   // rung lại mỗi lần sai
+      return;
+    }
     try { localStorage.setItem("nvc-u", u); } catch (er) { /* */ }
     $("dn-p").value = "";
     vaoApp();
+  };
+  $("dn-hien").onclick = () => {
+    const p = $("dn-p"), hien = p.type === "password";
+    p.type = hien ? "text" : "password"; $("dn-hien").textContent = hien ? "🙈" : "👁";
+    $("dn-hien").setAttribute("aria-label", hien ? "Ẩn mật khẩu" : "Hiện mật khẩu"); p.focus();
   };
   $("b-thoat").onclick = async () => { clearInterval(S.hen); await sb.auth.signOut(); location.reload(); };
 
@@ -108,16 +117,48 @@
     navigator.serviceWorker.addEventListener("message", (e) => { if (e.data === "tai-lai") $("b-tai-lai").click(); });
   }
 
-  // 🏭 Tài khoản KHO (nhân viên kho): chỉ tab ⚠ Thiếu hàng — báo / xác nhận thiếu hàng của MỌI nhà xe
-  function vaoKho(kho) {
+  // 🏭 Tài khoản KHO: chọn nhà xe trên đầu trang để XEM đơn của nhà xe đó (như nhà xe thấy, chỉ xem — không ghi nhận /
+  // phản hồi thay nhà xe) + tab ⚠ Thiếu hàng của mọi nhà xe (báo thiếu ngay từ đơn đang xem).
+  const KHOA_KHO_XEM = "nvc-kho-xem";
+  async function vaoKho(kho) {
     S.tk = kho; S.kho = true;
-    document.title = "Kho — thiếu hàng nhà xe";
-    $("h-ten").textContent = "🏭 Kho — thiếu hàng nhà xe"; $("h-cap-nhat").textContent = kho.ho_ten;
-    document.querySelectorAll('.tab button:not([data-tab="thieu"])').forEach((b) => b.classList.add("hidden"));
+    document.body.classList.add("la-kho");
+    document.querySelector('.tab button[data-tab="them"]').classList.add("hidden");
     $("man-dn").classList.add("hidden"); $("man-chinh").classList.remove("hidden");
-    datHdr(); moTab("thieu", false);
+    const { data: ds } = await sb.from("nvc_hang").select("ma,ten,mau").order("ten");
+    S.dsHang = ds || [];
+    const s = $("h-nvc"); s.innerHTML = "";
+    S.dsHang.forEach((h) => s.appendChild(new Option(h.ten, h.ma)));
+    let nho = "";
+    try { nho = localStorage.getItem(KHOA_KHO_XEM) || ""; } catch (e) { /* */ }
+    s.value = S.dsHang.some((h) => h.ma === nho) ? nho : (S.dsHang[0] || {}).ma || "";
+    s.classList.remove("hidden");
+    s.onchange = () => { try { localStorage.setItem(KHOA_KHO_XEM, s.value); } catch (e) { /* */ } chonHang(); };
+    datHdr();
+    docNgay();
+    $("l-tu").value = S.tu; $("l-den").value = S.den; $("l-tu").min = MOC; $("l-den").min = MOC; veNhanh();
     window.thieuVao(true);
+    await chonHang();
     ganTb();
+    henLamMoi();
+  }
+  async function chonHang() {
+    S.hang = S.dsHang.find((h) => h.ma === $("h-nvc").value) || { ma: "", ten: "(chưa có nhà xe)", mau: "" };
+    document.title = `Kho · ${S.hang.ten} — đơn giao`;
+    $("h-ten").textContent = `🏭 Kho · đơn ${S.hang.ten}`;
+    S.moc = ""; S.mocXn = ""; S.chon.clear(); S.ph.clear();
+    await taiDu(true);
+    taiPhanHoi();
+  }
+  // Tự làm mới 3 phút / lần khi đang mở: chỉ lấy phần đổi; phản hồi chỉ tải lại khi còn phản hồi chờ kho trả lời (ít truyền tải)
+  function henLamMoi() {
+    clearInterval(S.hen);
+    S.hen = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      taiDu(false);
+      window.thieuTai();
+      if ([...S.ph.values()].some((ds) => ds.some((x) => x.trang_thai === "moi"))) taiPhanHoi();
+    }, 3 * 60 * 1000);
   }
 
   async function vaoApp() {
@@ -146,14 +187,7 @@
     taiPhanHoi();
     window.thieuVao(false);
     ganTb();
-    clearInterval(S.hen);
-    // Tự làm mới 3 phút / lần khi đang mở: chỉ lấy phần đổi; phản hồi chỉ tải lại khi còn phản hồi chờ kho trả lời (ít truyền tải)
-    S.hen = setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      taiDu(false);
-      window.thieuTai();
-      if ([...S.ph.values()].some((ds) => ds.some((x) => x.trang_thai === "moi"))) taiPhanHoi();
-    }, 3 * 60 * 1000);
+    henLamMoi();
   }
 
   // ── TẢI ĐƠN ──
@@ -182,13 +216,13 @@
       const { data: lan } = await sb.from("nvc_lan_day").select("luc").order("id", { ascending: false }).limit(1);
       $("h-cap-nhat").textContent = lan && lan[0] ? `Kho cập nhật lúc ${gio(lan[0].luc)} · ${S.tk.ho_ten || S.tk.username}` : (S.tk.ho_ten || S.tk.username);
       let rows;
+      const xem = () => sb.from("nvc_v_don").select(COT).eq("nvc", S.hang.ma);   // kho xem mọi nhà xe → lọc nhà xe đang chọn
       if (dau) {
-        rows = await layHet(() => sb.from("nvc_v_don").select(COT)
+        rows = await layHet(() => xem()
           .or(`can_xem.eq.true,ngay_xe.is.null,and(ngay_xe.gte.${S.tu},ngay_xe.lte.${S.den})`).order("ngay_xe").order("id"));
         S.rows.clear();
       } else {
-        rows = await layHet(() => sb.from("nvc_v_don").select(COT)
-          .or(`cap_nhat.gt.${S.moc || MOC},xn_luc.gt.${S.mocXn || MOC}`).order("id"));
+        rows = await layHet(() => xem().or(`cap_nhat.gt.${S.moc || MOC},xn_luc.gt.${S.mocXn || MOC}`).order("id"));
       }
       rows.forEach((r) => {
         if (!dau) boIdCu(r);
@@ -208,7 +242,7 @@
       if (dau) { S.dangTai = false; ve(); }
     }
   }
-  $("b-tai-lai").onclick = () => (S.kho ? window.thieuTai() : (taiDu(false), window.thieuTai()));
+  $("b-tai-lai").onclick = () => { taiDu(false); window.thieuTai(); };
 
   // ── TRẠNG THÁI · LỌC ──
   const ttCua = (r) => (r.huy ? (r.can_xem ? "huy" : "huy_da") : r.xn_ban == null ? "moi" : r.xn_ban < r.ban ? "doi" : "da");
@@ -428,6 +462,7 @@
   $("ct-dong").onclick = () => $("d-ct").close();
   $("ct-chep").onclick = () => ctDon && saoChep(chuDon(ctDon), "Đã chép thông tin đơn");
   $("ct-phan-hoi").onclick = () => { if (!ctDon) return; $("d-ct").close(); moPhanHoi(ctDon); };
+  $("ct-thieu").onclick = () => { if (!ctDon) return; $("d-ct").close(); window.thieuBaoTuDon(ctDon, S.kho ? S.hang.ma : ""); };
   async function doiGhiNhan(r, ghi) {
     const { error } = await sb.rpc(ghi ? "nvc_ghi_nhan" : "nvc_bo_ghi_nhan", { p_ids: [r.id] });
     if (error) { toast("Lỗi: " + error.message, 6000); return; }
@@ -444,7 +479,7 @@
     + `${x.trang_thai === "moi" ? "⏳ chờ kho xem" : "✓ kho đã xem"}${x.kho_tra_loi ? " — Kho: " + x.kho_tra_loi : ""}`;
   async function taiPhanHoi() {
     const { data, error } = await sb.from("nvc_phan_hoi").select("id,don_id,loai,noi_dung,tao_luc,trang_thai,kho_tra_loi")
-      .order("tao_luc", { ascending: false }).limit(500);
+      .eq("nvc", S.hang.ma).order("tao_luc", { ascending: false }).limit(500);
     if (error) return;                      // web chưa cài phản hồi → bỏ qua, không làm phiền nhà xe
     S.ph.clear();
     (data || []).forEach((x) => { if (!S.ph.has(x.don_id)) S.ph.set(x.don_id, []); S.ph.get(x.don_id).push(x); });

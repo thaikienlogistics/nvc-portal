@@ -1,11 +1,13 @@
 "use strict";
 // ⚠ THIẾU HÀNG — kho báo vụ thiếu (mã phiếu chốt giao xe, nhiều mã, nhiều ảnh chứng từ) → nhà xe xử lý TỪNG MÃ
 // (giao bù / bồi thường / trả hàng / đã giao đủ) → kho xác nhận từng mã → đủ hết thì vụ tự đóng.
+// (02/12) Nhà xe cũng báo được: chi tiết đơn → ⚠ Báo hàng thiếu → chọn mã hàng (danh mục kho cập nhật từ Excel) + SL + ảnh
+// → vụ mở ở "chờ nhà xe" → nhà xe ghi cách xử lý từng mã → kho xác nhận / chốt. Kho tra đơn ngay trong tab để báo từ đơn.
 // Quyền + trạng thái do hàm nvc_thieu_* trên Supabase quyết định; trang này chỉ hiển thị + gửi.
-// Ảnh nén ngay trên máy (cạnh dài ≤ 1600px, JPEG) rồi mới tải lên → ~200KB/ảnh, gói miễn phí 1GB chứa được ~5.000 ảnh.
+// Ảnh: mỗi bên tối đa 3 ảnh / vụ, nén ngay trên máy (cạnh dài ≤ 1280px, JPEG 0,6) → ~60–150KB/ảnh.
 (function () {
-  const { sb, $, el, toast, gio, vn, so, khongDau, saoChep } = window.NVC;
-  const KHO_ANH = "nvc-thieu";
+  const { sb, $, el, toast, gio, vn, so, khongDau, saoChep, don } = window.NVC;
+  const KHO_ANH = "nvc-thieu", ANH_TOI_DA = 3, KHOA_MH = "nvc-ma-hang";
   const XL = { bu_hang: "🚚 Giao bù hàng", boi_thuong: "💵 Bồi thường tiền", tra_hang: "↩ Trả hàng", du_hang: "✓ Đã giao đủ" };
   const TT = { cho_nvc: ["⏳ Chờ nhà xe xử lý", "moi"], cho_kho: ["📨 Chờ kho xác nhận", "doi"], dong: ["✓ Đã xong", "da"],
     huy: ["Đã huỷ", "huy"] };
@@ -13,14 +15,16 @@
   const LOC = [["mo", "Đang mở", dangMo, ""], ["cho_nvc", "Chờ nhà xe", (v) => v.trang_thai === "cho_nvc", "moi"],
     ["cho_kho", "Chờ kho", (v) => v.trang_thai === "cho_kho", "doi"], ["dong", "Đã xong", (v) => v.trang_thai === "dong", ""],
     ["huy", "Đã huỷ", (v) => v.trang_thai === "huy", "huy"], ["tat", "Tất cả", () => true, ""]];
-  const T = { kho: false, uid: "", vu: [], loc: "mo", nvc: "", q: "", ct: null, sua: null, xoa: [], anhMoi: [], don: new Map(), hen: null };
+  const T = { kho: false, uid: "", vu: [], loc: "mo", nvc: "", q: "", ct: null, sua: null, xoa: [], anhMoi: [], don: new Map(), hen: null,
+    mh: new Map(), mhTai: null };
   const tien = (n) => `${so(n, 0)}đ`;
 
   window.thieuVao = async (kho) => {
     T.kho = kho;
     const { data } = await sb.auth.getSession();
     T.uid = (data && data.session && data.session.user && data.session.user.id) || "";
-    $("th-o-nvc").classList.toggle("hidden", !kho); $("th-tao").classList.toggle("hidden", !kho);
+    $("th-o-nvc").classList.toggle("hidden", !kho); $("th-tra-o").classList.toggle("hidden", !kho);
+    $("th-tao").textContent = kho ? "➕ Báo thiếu hàng" : "⚠ Báo thiếu hàng cho kho";
     if (kho) {
       await taiHang();
       donHetHan();
@@ -47,6 +51,37 @@
       (data || []).forEach((h) => s.appendChild(new Option(h.ten, h.ma)));
     });
   }
+  // Danh mục mã hàng: giữ trong máy (localStorage), mỗi lần mở chỉ hỏi mốc {n, moc} — đổi mới tải lại cả danh mục.
+  // Web chưa cài danh mục / lỗi mạng → form vẫn gõ tay mã + tên được.
+  function taiMaHang() {
+    if (T.mh.size || T.mhTai) return T.mhTai;
+    T.mhTai = (async () => {
+      const { data: moc, error } = await sb.rpc("nvc_ma_hang_moc");
+      if (error || !moc) return;
+      let c = null;
+      try { c = JSON.parse(localStorage.getItem(KHOA_MH) || "null"); } catch (e) { /* */ }
+      if (!c || c.moc !== moc.moc || c.n !== moc.n) {
+        const { data, error: e2 } = await sb.rpc("nvc_ds_ma_hang");
+        if (e2 || !data) return;
+        c = data;
+        try { localStorage.setItem(KHOA_MH, JSON.stringify(c)); } catch (e) { /* máy hết chỗ: dùng trong phiên */ }
+      }
+      T.mh = new Map((c.ds || []).map(([ma, ten, dvt]) => [ma, { ten: ten || "", dvt: dvt || "" }]));
+      const dl = $("ds-ma-hang"), f = document.createDocumentFragment();
+      T.mh.forEach((v, ma) => { const o = el("option"); o.value = ma; o.label = [v.ten, v.dvt].filter(Boolean).join(" · "); f.appendChild(o); });
+      dl.innerHTML = ""; dl.appendChild(f);
+    })().finally(() => { T.mhTai = null; });
+    return T.mhTai;
+  }
+  // Ô mã hàng nhận cả mã lẫn tên đúng như trong danh mục → trả mã
+  function timMa(chu) {
+    const s = String(chu || "").trim();
+    if (!s || T.mh.has(s)) return s;
+    const k = khongDau(s);
+    for (const [ma, v] of T.mh) if (khongDau(ma) === k || khongDau(v.ten) === k) return ma;
+    return s;
+  }
+
   function veDs() {
     const hop = (v) => !T.nvc || v.nvc === T.nvc;
     const tk = $("th-tk"); tk.innerHTML = "";
@@ -119,10 +154,14 @@
     const x = el("button", "nut", "✕"); x.type = "button"; x.setAttribute("aria-label", "Đóng"); x.onclick = () => $("d-th").close();
     dau.append(t, x); box.appendChild(dau);
     box.appendChild(el("p", "th-phu", [vu.ma_chot && `Phiếu chốt: ${vu.ma_chot}`, vu.ngay_xe && `Giao xe: ${vn(vu.ngay_xe)}`,
-      `Kho báo ${gio(vu.tao_luc)}${vu.tao_nguoi ? " · " + vu.tao_nguoi : ""}`].filter(Boolean).join(" · ")));
+      `${vu.tao_ben === "nvc" ? "🚚 Nhà xe báo" : "🏭 Kho báo"} ${gio(vu.tao_luc)}${vu.tao_nguoi ? " · " + vu.tao_nguoi : ""}`]
+      .filter(Boolean).join(" · ")));
     if (vu.ghi_chu) box.appendChild(el("p", "ct-hop ph", vu.ghi_chu));
 
-    const sa = el("section", "th-sec"); sa.appendChild(el("h4", null, `📷 Ảnh chứng từ (${anh.length})`));
+    const soKho = anh.filter((a) => a.ben === "kho").length, soNx = anh.length - soKho;
+    const conLai = ANH_TOI_DA - (T.kho ? soKho : soNx);
+    const sa = el("section", "th-sec");
+    sa.appendChild(el("h4", null, `📷 Ảnh chứng từ · kho ${soKho}/${ANH_TOI_DA} · nhà xe ${soNx}/${ANH_TOI_DA}`));
     const g = el("div", "th-anh");
     anh.forEach((a) => {
       const u = url.get(a.duong_dan) || "", f = el("figure"), lk = el("a");
@@ -135,8 +174,12 @@
       }
       f.append(lk, cap); g.appendChild(f);
     });
-    if (mo) g.appendChild(nutChonAnh("➕ Thêm ảnh / chụp", (fs) => themAnh(vu, fs)));
-    else if (!anh.length) g.appendChild(el("p", "trong-nho", "Không có ảnh."));
+    if (mo && conLai > 0) {
+      g.appendChild(nutChonAnh(`➕ Thêm ảnh / chụp (còn ${conLai})`, (fs) => {
+        if (fs.length > conLai) toast(`Mỗi bên tối đa ${ANH_TOI_DA} ảnh — chỉ lấy ${conLai} ảnh đầu`, 4500);
+        themAnh(vu, fs.slice(0, conLai));
+      }));
+    } else if (!anh.length) g.appendChild(el("p", "trong-nho", "Không có ảnh."));
     sa.appendChild(g); box.appendChild(sa);
 
     const daXn = dong.filter((d) => d.kho_xn === "dong_y").length;
@@ -185,9 +228,10 @@
     const r = el("div", "th-dong xl-" + (d.kho_xn === "dong_y" ? "ok" : d.kho_xn === "khong" ? "khong" : d.xu_ly ? "cho" : "moi"));
     r.dataset.id = d.id;
     const a = el("div", "th-ma");
-    a.appendChild(el("b", null, `${stt}. ${d.mb || d.hang || "—"}`));
+    a.appendChild(el("b", null, `${stt}. ${d.mb || d.ma_hang || d.hang || "—"}`));
     if (d.quan) a.appendChild(el("span", null, d.quan));
-    a.appendChild(el("span", null, [d.mb && d.hang, `thiếu ${so(d.sl)}${d.dvt ? " " + d.dvt : ""}`].filter(Boolean).join(" · ")));
+    a.appendChild(el("span", null, [d.mb && d.ma_hang, (d.mb || d.ma_hang) && d.hang, `thiếu ${so(d.sl)}${d.dvt ? " " + d.dvt : ""}`]
+      .filter(Boolean).join(" · ")));
     const b = el("div", "th-nvc"); b.appendChild(el("small", "nhan", "Nhà xe xử lý"));
     if (!T.kho && mo && d.kho_xn !== "dong_y") {
       const s = el("select", "xl"); s.setAttribute("aria-label", "Cách xử lý");
@@ -231,7 +275,7 @@
     const { vu, dong } = T.ct;
     return [`⚠ ${vu.ma} — ${vu.ten_nvc}${vu.ma_chot ? " · Phiếu chốt " + vu.ma_chot : ""}${vu.ngay_xe ? " · giao xe " + vn(vu.ngay_xe) : ""}`,
       `Trạng thái: ${TT[vu.trang_thai][0]}`, vu.ghi_chu && `Ghi chú: ${vu.ghi_chu}`,
-      ...dong.map((d, i) => `${i + 1}. ${[d.mb, d.quan].filter(Boolean).join(" — ") || d.hang}${d.mb && d.hang ? " · " + d.hang : ""}`
+      ...dong.map((d, i) => `${i + 1}. ${[d.mb, d.quan, d.ma_hang, d.hang].filter(Boolean).join(" · ") || "—"}`
         + ` · thiếu ${so(d.sl)}${d.dvt ? " " + d.dvt : ""} → ${chuXl(d)} · ${chuXn(d)}`)].filter(Boolean).join("\n");
   }
   const loDong = (cls) => [...$("th-ct").querySelectorAll(".th-dong[data-id]")].map((r) => ({ r, s: r.querySelector("select." + cls) }))
@@ -281,10 +325,10 @@
   async function nenAnh(f) {
     if (!/^image\//.test(f.type) || f.type === "image/gif") return f;
     try {
-      const bmp = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+      const bmp = await createImageBitmap(f), k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
       const c = el("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
       c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-      const b = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.72));
+      const b = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.6));
       return b && b.size < f.size ? b : f;
     } catch (e) { return f; }
   }
@@ -322,22 +366,58 @@
     } catch (e) { /* lần sau làm tiếp */ }
   }
 
-  // ── KHO: TẠO / SỬA VỤ ──
-  function moTao(ct) {
-    T.sua = ct ? ct.vu : null; T.xoa = []; T.anhMoi = [];
-    $("tht-tieu").textContent = ct ? `✏️ Sửa vụ ${ct.vu.ma}` : "➕ Báo thiếu hàng cho nhà xe";
-    $("tht-nvc").value = ct ? ct.vu.nvc : T.nvc; $("tht-nvc").disabled = !!ct;
-    $("tht-chot").value = ct ? ct.vu.ma_chot : ""; $("tht-ngay").value = ct ? ct.vu.ngay_xe || "" : "";
+  // ── TẠO / SỬA VỤ: kho (mọi nhà xe) · nhà xe (vụ của mình) ──
+  // pre = điền sẵn khi báo từ 1 đơn: {nvc?, mb, quan, ngay_xe}. Ảnh mới: mỗi bên tối đa 3 / vụ (tính cả ảnh đã có khi sửa).
+  function moTao(ct, pre = null) {
+    T.sua = ct ? ct.vu : null; T.xoa = []; T.anhMoi = []; T.pre = pre;
+    T.anhCon = ANH_TOI_DA - (ct ? ct.anh.filter((a) => a.ben === (T.kho ? "kho" : "nvc")).length : 0);
+    $("tht-tieu").textContent = ct ? `✏️ Sửa vụ ${ct.vu.ma}` : T.kho ? "➕ Báo thiếu hàng cho nhà xe" : "⚠ Báo thiếu hàng cho kho";
+    $("tht-o-nvc").classList.toggle("hidden", !T.kho);
+    $("tht-nvc").value = ct ? ct.vu.nvc : (pre && pre.nvc) || T.nvc; $("tht-nvc").disabled = !!ct;
+    $("tht-chot").value = ct ? ct.vu.ma_chot : "";
+    $("tht-ngay").value = ct ? ct.vu.ngay_xe || "" : (pre && pre.ngay_xe) || "";
     $("tht-gc").value = ct ? ct.vu.ghi_chu : "";
-    $("tht-ds").innerHTML = ""; (ct ? ct.dong : [{}]).forEach((d) => dongSua(d));
+    $("tht-ds").innerHTML = "";
+    (ct ? ct.dong : [{ mb: pre ? pre.mb : "", quan: pre ? pre.quan : "" }]).forEach((d) => dongSua(d));
     $("tht-dan").value = ""; $("tht-loi").textContent = "";
-    $("tht-gui").textContent = ct ? "💾 Lưu vụ" : "📨 Gửi vụ cho nhà xe";
+    $("tht-gui").textContent = ct ? "💾 Lưu vụ" : T.kho ? "📨 Gửi vụ cho nhà xe" : "📨 Gửi kho";
     veAnhMoi();
     if ($("d-th").open) $("d-th").close();
     $("d-th-tao").showModal();
-    setTimeout(() => (ct ? $("tht-chot") : $("tht-nvc").value ? $("tht-chot") : $("tht-nvc")).focus(), 50);
+    taiMaHang();
+    const dau = $("tht-ds").querySelector(".th-sua");
+    const vao = pre ? dau.querySelector(".t-mh") : ct ? $("tht-chot")
+      : T.kho && !$("tht-nvc").value ? $("tht-nvc") : dau.querySelector(".t-mb");
+    setTimeout(() => vao && vao.focus(), 50);
   }
   $("th-tao").onclick = () => moTao(null);
+  // Chi tiết đơn → ⚠ Báo hàng thiếu (vụ gắn sẵn mã bill / quán / ngày giao xe của đơn). Kho: nvc = nhà xe đang xem.
+  window.thieuBaoTuDon = (r, nvc = "") => {
+    const d = r.du_lieu || {};
+    moTao(null, { nvc, mb: d.mb || "", quan: d.q || "", ngay_xe: r.ngay_xe || "" });
+  };
+  // Kho: tra đơn trên web → ⚠ Báo thiếu ngay từ đơn (điền sẵn nhà xe, mã bill, quán, ngày giao xe)
+  let henTra = null;
+  $("th-tra").oninput = () => {
+    clearTimeout(henTra);
+    const q = $("th-tra").value.trim(), box = $("th-tra-kq");
+    if (q.length < 3) { box.innerHTML = ""; return; }
+    henTra = setTimeout(async () => {
+      const { data, error } = await sb.rpc("nvc_kho_tra_don", { p_q: q });
+      box.innerHTML = "";
+      if (error) { box.appendChild(el("small", "loi-nho", error.message)); return; }
+      (data || []).slice(0, 20).forEach((x) => {
+        const r = el("div", "th-tra-dong"), a = el("div");
+        a.appendChild(el("b", null, `${x.mb || x.id} · ${x.quan || "(không tên)"}`)); a.appendChild(el("br"));
+        a.appendChild(el("small", null, [x.ten_nvc, x.ngay_xe && "giao xe " + vn(x.ngay_xe), x.huy && "đã huỷ", x.dia_chi]
+          .filter(Boolean).join(" · ")));
+        const b = el("button", "nut", "⚠ Báo thiếu"); b.type = "button";
+        b.onclick = () => moTao(null, { nvc: x.nvc, mb: x.mb || "", quan: x.quan || "", ngay_xe: x.ngay_xe || "" });
+        r.append(a, b); box.appendChild(r);
+      });
+      if (!(data || []).length) box.appendChild(el("small", "mo", "Không thấy đơn nào khớp."));
+    }, 400);
+  };
   ["tht-x", "tht-huy"].forEach((id) => { $(id).onclick = () => $("d-th-tao").close(); });
   function dongSua(d = {}) {
     const r = el("div", "th-sua"), khoa = !!d.xu_ly;
@@ -348,10 +428,18 @@
       r.appendChild(i); return i;
     };
     const mb = o("t-mb", d.mb, "Mã bill"), q = o("t-q", d.quan, "Quán (tự điền)");
-    o("t-h", d.hang, "Mặt hàng / mã hàng"); o("t-sl", d.sl, "SL thiếu", true); o("t-dvt", d.dvt, "ĐVT");
-    mb.setAttribute("list", "th-ds-don");
+    const mh = o("t-mh", d.ma_hang, "Mã hàng"), h = o("t-h", d.hang, "Tên hàng (tự điền)");
+    o("t-sl", d.sl, "SL thiếu", true); const dvt = o("t-dvt", d.dvt, "ĐVT");
+    mb.setAttribute("list", "th-ds-don"); mh.setAttribute("list", "ds-ma-hang");
     mb.addEventListener("input", () => goiYDon(mb.value));
     mb.addEventListener("change", () => { const x = T.don.get(mb.value.trim()); if (x && !q.value) q.value = x; });
+    mh.addEventListener("change", () => {
+      const ma = timMa(mh.value), v = T.mh.get(ma);
+      mh.value = ma;
+      mh.classList.toggle("la", !!ma && T.mh.size > 0 && !v);
+      mh.title = mh.classList.contains("la") ? "Mã chưa có trong danh mục — vẫn gửi được, nhớ ghi tên hàng" : "";
+      if (v) { h.value = v.ten; if (v.dvt) dvt.value = v.dvt; }
+    });
     const x = el("button", "nut-ph", "✕"); x.type = "button"; x.disabled = khoa;
     x.title = khoa ? "Nhà xe đã xử lý mã này — không bỏ được" : "Bỏ mã này";
     x.onclick = () => { if (d.id) T.xoa.push(d.id); r.remove(); };
@@ -359,15 +447,24 @@
     $("tht-ds").appendChild(r);
     return r;
   }
-  $("tht-them").onclick = () => dongSua().querySelector(".t-mb").focus();
-  // Dán từ Excel: mỗi dòng "Mã bill ⇥ Mặt hàng ⇥ SL ⇥ ĐVT" (copy nhiều ô liền nhau)
-  $("tht-dan-nut").onclick = () => {
+  $("tht-them").onclick = () => {
+    const p = T.pre;   // báo từ 1 đơn: dòng mới cùng đơn đó, chỉ cần chọn mã hàng
+    dongSua(p ? { mb: p.mb, quan: p.quan } : {}).querySelector(p ? ".t-mh" : ".t-mb").focus();
+  };
+  // Dán từ Excel: mỗi dòng "Mã bill ⇥ Mã hàng (hoặc tên hàng) ⇥ SL ⇥ ĐVT" (copy nhiều ô liền nhau)
+  $("tht-dan-nut").onclick = async () => {
     const ds = $("tht-dan").value.split(/\r?\n/).map((x) => x.split("\t").map((c) => c.trim())).filter((c) => c.some(Boolean));
     if (!ds.length) return;
+    await taiMaHang();
     [...$("tht-ds").querySelectorAll(".th-sua")].forEach((r) => {
-      if (!r.dataset.id && [...r.querySelectorAll("input")].every((i) => !i.value)) r.remove();
+      if (!r.dataset.id && [...r.querySelectorAll("input")].every((i) => !i.value || i.classList.contains("t-mb") || i.classList.contains("t-q"))) r.remove();
     });
-    ds.forEach(([mb, hang, sl, dvt]) => dongSua({ mb, quan: T.don.get(mb) || "", hang, sl: sl ? Number(String(sl).replace(",", ".")) || "" : "", dvt }));
+    ds.forEach(([mb, hang, sl, dvt]) => {
+      const ma = timMa(hang), v = T.mh.get(ma);
+      mb = mb || (T.pre ? T.pre.mb : "");
+      dongSua({ mb, quan: T.don.get(mb) || (T.pre && mb === T.pre.mb ? T.pre.quan : ""), ma_hang: v ? ma : "", hang: v ? v.ten : hang,
+        sl: sl ? Number(String(sl).replace(",", ".")) || "" : "", dvt: dvt || (v ? v.dvt : "") });
+    });
     $("tht-dan").value = ""; $("tht-dan").closest("details").open = false;
     toast(`Đã thêm ${ds.length} dòng`);
   };
@@ -376,6 +473,20 @@
     clearTimeout(henDon);
     q = q.trim();
     if (q.length < 3) return;
+    if (!T.kho) {                        // nhà xe: gợi ý từ đơn đã tải trên trang, không gọi mạng
+      const k = khongDau(q), dl = $("th-ds-don");
+      dl.innerHTML = "";
+      let n = 0;
+      for (const r of don.values()) {
+        const d = r.du_lieu || {};
+        if (!d.mb || !khongDau(`${d.mb} ${d.q || ""}`).includes(k)) continue;
+        T.don.set(d.mb, d.q || "");
+        const o = el("option"); o.value = d.mb; o.label = [d.q, r.ngay_xe && vn(r.ngay_xe).slice(0, 5)].filter(Boolean).join(" · ");
+        dl.appendChild(o);
+        if (++n >= 30) break;
+      }
+      return;
+    }
     henDon = setTimeout(async () => {
       const { data } = await sb.rpc("nvc_kho_tra_don", { p_q: q });
       const nvc = $("tht-nvc").value, dl = $("th-ds-don");
@@ -398,30 +509,38 @@
       b.type = "button"; b.title = "Bỏ ảnh"; b.onclick = () => { T.anhMoi.splice(i, 1); veAnhMoi(); };
       cap.appendChild(b); fi.appendChild(cap); g.appendChild(fi);
     });
-    g.appendChild(nutChonAnh("➕ Chọn ảnh / chụp", (fs) => { T.anhMoi.push(...fs); veAnhMoi(); }));
+    const con = T.anhCon - T.anhMoi.length;
+    if (con > 0) {
+      g.appendChild(nutChonAnh(`➕ Chọn ảnh / chụp (còn ${con})`, (fs) => {
+        if (fs.length > con) toast(`Mỗi bên tối đa ${ANH_TOI_DA} ảnh — chỉ lấy ${con} ảnh đầu`, 4500);
+        T.anhMoi.push(...fs.slice(0, con)); veAnhMoi();
+      }));
+    } else g.appendChild(el("p", "trong-nho", `Đủ ${ANH_TOI_DA} ảnh của bên mình — gỡ bớt ảnh cũ trong vụ nếu cần thay.`));
   }
   $("f-th").onsubmit = async (e) => {
     e.preventDefault();
     const loi = (m) => { $("tht-loi").textContent = m; };
     const dong = [...$("tht-ds").querySelectorAll(".th-sua")].filter((r) => !r.querySelector("input").disabled).map((r) => {
       const g = (c) => r.querySelector("." + c).value.trim();
-      return { id: r.dataset.id ? Number(r.dataset.id) : null, mb: g("t-mb"), quan: g("t-q"), hang: g("t-h"),
+      return { id: r.dataset.id ? Number(r.dataset.id) : null, mb: g("t-mb"), quan: g("t-q"), ma_hang: g("t-mh"), hang: g("t-h"),
         sl: g("t-sl") === "" ? 0 : Number(g("t-sl")), dvt: g("t-dvt") };
-    }).filter((d) => d.id || d.mb || d.hang);
+    }).filter((d) => d.id || d.ma_hang || d.hang || (T.kho && d.mb));
     const nvc = $("tht-nvc").value;
-    if (!T.sua && !nvc) { loi("Chọn nhà xe"); return; }
-    if (!T.sua && !dong.length) { loi("Thêm ít nhất 1 mã thiếu (mã bill hoặc mặt hàng)"); return; }
+    if (T.kho && !T.sua && !nvc) { loi("Chọn nhà xe"); return; }
+    if (!T.sua && !dong.length) { loi(T.kho ? "Thêm ít nhất 1 mã thiếu (mã bill hoặc mã hàng)" : "Chọn mã hàng thiếu (hoặc ghi tên hàng)"); return; }
     if (dong.some((d) => !(d.sl > 0))) { loi("Nhập số lượng thiếu (> 0) cho từng mã"); return; }
-    const p = { nvc, ma_chot: $("tht-chot").value.trim(), ngay_xe: $("tht-ngay").value, ghi_chu: $("tht-gc").value.trim(), dong, xoa: T.xoa };
-    if (T.sua) p.id = T.sua.id;
+    const p = { ma_chot: $("tht-chot").value.trim(), ngay_xe: $("tht-ngay").value, ghi_chu: $("tht-gc").value.trim(), dong };
+    if (T.kho) { Object.assign(p, { nvc, xoa: T.xoa }); if (T.sua) p.id = T.sua.id; }
+    else p.mb = (T.pre && T.pre.mb) || (dong.find((d) => d.mb) || {}).mb || "";
     $("tht-gui").disabled = true; loi("");
-    const { data: vu, error } = await sb.rpc("nvc_thieu_luu", { p });
+    const { data: vu, error } = await sb.rpc(T.kho ? "nvc_thieu_luu" : "nvc_thieu_nvc_bao", { p });
     if (error) { $("tht-gui").disabled = false; loi(error.message); return; }
     let loiAnh = "";
     if (T.anhMoi.length) { try { await dangAnh(vu, T.anhMoi); } catch (er) { loiAnh = er.message || String(er); } }
     $("tht-gui").disabled = false;
     $("d-th-tao").close();
-    toast(loiAnh ? `Đã lưu vụ ${vu.ma} nhưng lỗi tải ảnh: ${loiAnh} — mở vụ thêm lại ảnh` : T.sua ? "💾 Đã lưu vụ" : `📨 Đã gửi vụ ${vu.ma} cho nhà xe`, 6000);
+    toast(loiAnh ? `Đã lưu vụ ${vu.ma} nhưng lỗi tải ảnh: ${loiAnh} — mở vụ thêm lại ảnh` : T.sua ? "💾 Đã lưu vụ"
+      : T.kho ? `📨 Đã gửi vụ ${vu.ma} cho nhà xe` : `📨 Đã báo kho vụ ${vu.ma} — chọn cách xử lý từng mã rồi bấm "Gửi xử lý cho kho"`, 7000);
     await taiVu();
     moVu(vu.id);
   };
