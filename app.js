@@ -10,7 +10,7 @@
   const MOC = "2026-11-26";
   const COT = "id,ngay_xe,du_lieu,cu,ban,huy,cap_nhat,xn_ban,xn_nguoi,xn_luc,can_xem,len_web";
   const S = { tk: null, hang: null, rows: new Map(), tu: "", den: "", loc: "can", q: "", chon: new Set(), moc: "", mocXn: "",
-    them: [], hen: null, ph: new Map(), ht: "", goiY: new Map(), nhanh: "", mbTu: "" };
+    them: [], hen: null, ph: new Map(), ht: "", goiY: new Map(), nhanh: "", mbTu: "", sx: { k: "", lui: false }, neo: "", thuTu: [], cuTruoc: false };
   const p2 = (n) => String(n).padStart(2, "0");
   const iso = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
   const congNgay = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
@@ -58,6 +58,7 @@
     document.title = `${S.hang.ten} — Đơn giao`;
     $("h-ten").textContent = `🚚 ${S.hang.ten} — đơn kho giao`;
     $("man-dn").classList.add("hidden"); $("man-chinh").classList.remove("hidden");
+    datHdr();
     docNgay();
     $("l-tu").value = S.tu; $("l-den").value = S.den; $("l-tu").min = MOC; $("l-den").min = MOC; veNhanh();
     $("t-mau-ma").textContent = maBao(1);
@@ -137,6 +138,11 @@
     return khongDau([d.mb, d.kh, d.q, d.dc, d.kv, d.ht, d.xc, d.lx, d.g1, d.g2, d.goc, d.f].join(" ")).includes(S.q);
   };
   const khopHt = (r) => !S.ht || (r.du_lieu || {}).nh === S.ht;
+  const dl = (r) => r.du_lieu || {};
+  const THU_TT = { moi: 0, doi: 1, huy: 2, da: 3, huy_da: 4 };
+  const KHOA = { mb: (r) => dl(r).mb, q: (r) => dl(r).q, dc: (r) => dl(r).dc, kv: (r) => dl(r).kv, ht: (r) => dl(r).ht || dl(r).pp,
+    nq: (r) => dl(r).nq, kg: (r) => Number(dl(r).kg) || 0, m3: (r) => Number(dl(r).m3) || 0, tt: (r) => THU_TT[ttCua(r)] };
+  const soSanh = (a, b) => (typeof a === "number" ? a - b : String(a || "").localeCompare(String(b || ""), "vi", { numeric: true }));
   function loc() {
     const tat = [...S.rows.values()];
     const can = tat.filter((r) => r.can_xem);
@@ -146,9 +152,13 @@
     const theo = { can: can, moi: can.filter((r) => ttCua(r) === "moi"), doi: can.filter((r) => ttCua(r) === "doi"),
       huy: can.filter((r) => ttCua(r) === "huy"), tat: tat.filter((r) => trongKhoang(r) && (!r.huy || r.can_xem)),
       da: tat.filter((r) => ttCua(r) === "da") }[S.loc] || [];
-    return { dem, ds: theo.filter((r) => khopQ(r) && khopHt(r)).sort((a, b) => (a.ngay_xe || "9999").localeCompare(b.ngay_xe || "9999")
-      || ((a.du_lieu || {}).xc || (a.du_lieu || {}).ht || "").localeCompare((b.du_lieu || {}).xc || (b.du_lieu || {}).ht || "", "vi")
-      || ((a.du_lieu || {}).ts || "").localeCompare((b.du_lieu || {}).ts || "")) };
+    const k = KHOA[S.sx.k], huong = S.sx.lui ? -1 : 1;
+    // Mặc định ngày giao MỚI nhất lên trên (nút 📅 đảo lại); đơn chưa có ngày luôn ở cuối
+    const soNgay = (a, b) => (!a.ngay_xe || !b.ngay_xe ? !a.ngay_xe - !b.ngay_xe : a.ngay_xe.localeCompare(b.ngay_xe) * (S.cuTruoc ? 1 : -1));
+    return { dem, ds: theo.filter((r) => khopQ(r) && khopHt(r)).sort((a, b) => soNgay(a, b)
+      || (k ? soSanh(k(a), k(b)) * huong : 0)
+      || (dl(a).xc || dl(a).ht || "").localeCompare(dl(b).xc || dl(b).ht || "", "vi")
+      || (dl(a).ts || "").localeCompare(dl(b).ts || "")) };
   }
 
   // ── VẼ ──
@@ -169,6 +179,13 @@
       b.onclick = () => { S.loc = k; S.chon.clear(); ve(); };
       tk.appendChild(b);
     });
+    document.querySelectorAll("#cot-dau [data-k]").forEach((b) => {
+      const on = S.sx.k === b.dataset.k;
+      b.classList.toggle("sx", on); b.dataset.huong = on ? (S.sx.lui ? "▼" : "▲") : "";
+    });
+    S.thuTu = ds.map((r) => r.id);
+    const tatCb = $("cd-cb"), soChon = ds.filter((r) => S.chon.has(r.id)).length;
+    tatCb.checked = !!ds.length && soChon === ds.length; tatCb.indeterminate = !!soChon && soChon < ds.length;
     const bang = $("bang"); bang.innerHTML = "";
     if (S.dangTai) {                      // mở lại trang: chưa tải xong thì KHÔNG báo "không có đơn" / cho bấm Excel
       bang.appendChild(el("div", "trong", "⏳ Đang tải đơn…"));
@@ -198,7 +215,7 @@
         cp.onclick = () => saoChep(chuNgay(ngay, song), `Đã chép ${song.length} đơn ngày ${vn(ngay) || "chưa có ngày"}`);
         h.appendChild(cp);
         bang.appendChild(h);
-        rs.forEach((r) => bang.appendChild(dongDon(r)));
+        rs.forEach((r, i) => bang.appendChild(dongDon(r, i + 1)));
       });
     }
     const chon = ds.filter((r) => S.chon.has(r.id));
@@ -215,32 +232,72 @@
     $("b-excel").disabled = !xuat.length;
     $("hd-chu").textContent = chon.length ? `Đã chọn ${chon.length} đơn` : `${ds.length} đơn — bấm vào đơn để xem chi tiết, gọi quán, chỉ đường`;
   }
-  // Mỗi đơn 3 dòng gọn: tên quán + số; mã bill · khu vực · ngày giao quán; hình thức / chuyến. Chi tiết đầy đủ khi bấm vào.
-  function dongDon(r) {
-    const d = r.du_lieu || {}, tt = ttCua(r);
-    const row = el("div", `dong st-${tt}`);
-    row.tabIndex = 0;
+  // PC: 1 đơn = 1 hàng như bảng tính (cột thẳng hàng với tiêu đề #cot-dau); điện thoại: CSS gộp còn 2 dòng (.c-phu).
+  // Chi tiết đầy đủ khi bấm vào đơn.
+  function dongDon(r, stt) {
+    const d = dl(r), tt = ttCua(r), phs = S.ph.get(r.id) || [];
+    const row = el("div", `dong luoi st-${tt}${S.chon.has(r.id) ? " da-chon" : ""}`);
+    row.tabIndex = 0; row.dataset.id = r.id;
     row.onclick = (e) => { if (e.target.closest("input,button,a")) return; moChiTiet(r); };
-    row.onkeydown = (e) => { if (e.key === "Enter") moChiTiet(r); };
-    const c0 = el("span", "c-cb"); const cb = el("input"); cb.type = "checkbox"; cb.checked = S.chon.has(r.id);
-    cb.onchange = () => { cb.checked ? S.chon.add(r.id) : S.chon.delete(r.id); ve(); };
-    c0.appendChild(cb); row.appendChild(c0);
-    const c = el("div", "c-chinh");
-    const d1 = el("div", "d1"); d1.appendChild(el("b", "ten", d.q || "(không tên)"));
-    if (tt !== "da") d1.appendChild(el("span", "the " + tt.replace("_da", ""), NHAN[tt]));
-    c.appendChild(d1);
-    c.appendChild(el("div", "d2", [d.mb, d.kv, d.nq ? `giao quán ${vn(d.nq).slice(0, 5)}` : ""].filter(Boolean).join(" · ")));
-    const phs = S.ph.get(r.id) || [];
-    const d3 = el("div", "d3", [d.ht || d.pp, d.lx].filter(Boolean).join(" · "));
-    if (phs.length) d3.appendChild(el("span", "ph-" + phs[0].trang_thai, phs[0].trang_thai === "moi" ? " · 💬 chờ kho" : " · 💬 kho đã xem"));
-    c.appendChild(d3);
-    if (tt === "doi" && r.cu) { const ct = chuDoi(r); if (ct) c.appendChild(el("div", "doi-chi-tiet", `Đổi: ${ct}`)); }
-    row.appendChild(c);
-    const n = el("div", "c-so");
-    n.appendChild(el("b", null, `${so(d.kg)} kg`)); n.appendChild(el("small", null, `${so(d.m3, 3)} m3`));
-    row.appendChild(n);
+    row.onkeydown = phimDong;
+    const o = (cls, chu, goiY) => { const c = el("span", cls, chu); if (goiY) c.title = goiY; row.appendChild(c); return c; };
+    const cb = el("input"); cb.type = "checkbox"; cb.checked = S.chon.has(r.id); cb.setAttribute("aria-label", "Chọn đơn");
+    cb.onclick = (e) => chonDon(r.id, cb.checked, e.shiftKey);
+    o("c-cb").appendChild(cb);
+    o("c-stt", String(stt));
+    o("c-mb mb", d.mb || "—", d.mb);
+    const q = o("c-q", null, [d.q, d.g1, d.g2].filter(Boolean).join("\n"));
+    q.appendChild(el("b", "ten", d.q || "(không tên)"));
+    if (d.g1 || d.g2) q.appendChild(el("span", "ghi", " 📝"));
+    o("c-dc", d.dc || "", d.dc);
+    o("c-kv", d.kv || "", d.kv);
+    const ht = [d.ht || d.pp, d.lx].filter(Boolean).join(" · ");
+    o("c-ht", ht, ht);
+    o("c-nq", d.nq ? vn(d.nq).slice(0, 5) : "", d.nq ? "Giao quán " + vn(d.nq) : "");
+    o("c-kg so", so(d.kg)); o("c-m3 so", so(d.m3, 3));
+    const chip = () => el("span", "the " + tt.replace("_da", ""), NHAN[tt]);
+    const phChu = phs.length ? (phs[0].trang_thai === "moi" ? "💬 chờ kho" : "💬 kho đã xem") : "";
+    const ttc = o("c-tt", null, phChu);
+    ttc.appendChild(chip());
+    if (phs.length) ttc.appendChild(el("span", "ph-" + phs[0].trang_thai, " 💬"));
+    const phu = o("c-phu");
+    if (tt !== "da") { phu.appendChild(chip()); phu.appendChild(document.createTextNode(" ")); }
+    phu.appendChild(document.createTextNode([d.mb, d.kv, ht, d.nq && d.nq !== r.ngay_xe ? `giao quán ${vn(d.nq).slice(0, 5)}` : ""]
+      .filter(Boolean).join(" · ")));
+    if (phs.length) phu.appendChild(el("span", "ph-" + phs[0].trang_thai, " · " + phChu));
+    if (tt === "doi" && r.cu) { const ct = chuDoi(r); if (ct) row.appendChild(el("div", "doi-chi-tiet", `Đổi: ${ct}`)); }
     return row;
   }
+  // Shift + bấm ô chọn = chọn liền một dải (như Excel); ↑↓ chuyển đơn, Space chọn, Enter xem chi tiết
+  function chonDon(id, on, dai) {
+    const a = S.thuTu.indexOf(S.neo), b = S.thuTu.indexOf(id);
+    (dai && a >= 0 && b >= 0 ? S.thuTu.slice(Math.min(a, b), Math.max(a, b) + 1) : [id]).forEach((x) => (on ? S.chon.add(x) : S.chon.delete(x)));
+    S.neo = id; ve();
+  }
+  const veDong = (id) => { const e = [...$("bang").querySelectorAll(".dong")].find((x) => x.dataset.id === id); if (e) e.focus(); };
+  function phimDong(e) {
+    const row = e.currentTarget, id = row.dataset.id;
+    if (e.target !== row) return;
+    // preventDefault: thiếu nó, cú Enter này "bấm" luôn nút ✕ vừa nhận focus trong hộp chi tiết → hộp đóng ngay
+    if (e.key === "Enter") { e.preventDefault(); moChiTiet(S.rows.get(id)); }
+    else if (e.key === " ") { e.preventDefault(); chonDon(id, !S.chon.has(id), e.shiftKey); veDong(id); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const ds = [...$("bang").querySelectorAll(".dong")], x = ds[ds.indexOf(row) + (e.key === "ArrowDown" ? 1 : -1)];
+      if (x) x.focus();
+    }
+  }
+  document.querySelectorAll("#cot-dau [data-k]").forEach((b) => {
+    b.onclick = () => {                     // bấm 1: tăng dần · 2: giảm dần · 3: về thứ tự mặc định
+      const k = b.dataset.k;
+      S.sx = S.sx.k !== k ? { k, lui: false } : S.sx.lui ? { k: "", lui: false } : { k, lui: true };
+      ve();
+    };
+  });
+  $("cd-cb").onchange = () => { const on = $("cd-cb").checked; loc().ds.forEach((r) => (on ? S.chon.add(r.id) : S.chon.delete(r.id))); ve(); };
+  $("b-in").onclick = () => { document.body.classList.toggle("in-chon", S.chon.size > 0); window.print(); };
+  const datHdr = () => document.documentElement.style.setProperty("--hdr", `${document.querySelector("header").offsetHeight}px`);
+  addEventListener("resize", datHdr);
 
   // ── 🔎 CHI TIẾT 1 ĐƠN + TÁC VỤ: gọi quán, chỉ đường, sao chép, phản hồi, ghi nhận / bỏ ghi nhận ──
   const sdt = (s) => String(s || "").replace(/[^\d+]/g, "");
@@ -394,7 +451,15 @@
     S.nhanh = n ? n[0] : "";
     const [tu, den] = n ? [congNgay(n[1]), congNgay(n[2])] : v && v.tu && v.den ? [v.tu, v.den] : [congNgay(-2), congNgay(7)];
     S.tu = tu < MOC ? MOC : tu; S.den = den < S.tu ? S.tu : den;
+    try { S.cuTruoc = localStorage.getItem(`nvc-cu-truoc:${S.tk.username}`) === "1"; } catch (e) { S.cuTruoc = false; }
+    veThuTu();
   }
+  function veThuTu() { $("l-thu-tu").textContent = S.cuTruoc ? "📅 Ngày cũ trước" : "📅 Ngày mới trước"; }
+  $("l-thu-tu").onclick = () => {
+    S.cuTruoc = !S.cuTruoc;
+    try { localStorage.setItem(`nvc-cu-truoc:${S.tk.username}`, S.cuTruoc ? "1" : "0"); } catch (e) { /* */ }
+    veThuTu(); ve();
+  };
   function veNhanh() { $("l-nhanh").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.textContent === S.nhanh)); }
   const doiNgay = (nhanh) => {
     S.tu = $("l-tu").value || MOC; S.den = $("l-den").value || S.tu;
