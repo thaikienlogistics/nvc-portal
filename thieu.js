@@ -15,7 +15,13 @@
   const TT = { cho_nvc: ["⚠ Chờ nhà xe xử lý", "do"], cho_kho: ["📨 Chờ kho xác nhận", "doi"], dong: ["✓ Đã xong", "da"],
     huy: ["Đã huỷ", "xam"] };
   const dangMo = (v) => v && (v.trang_thai === "cho_nvc" || v.trang_thai === "cho_kho");
+  // ⏰ Quá hạn: chờ nhà xe quá 48 giờ (tính từ lúc vụ chuyển sang chờ nhà xe) → số ngày, 0 = chưa quá hạn
+  const QUA_HAN_GIO = 48;
+  const quaHan = (v) => (v && v.trang_thai === "cho_nvc" && v.cho_nvc_tu
+    && Date.now() - new Date(v.cho_nvc_tu).getTime() > QUA_HAN_GIO * 3600e3
+    ? Math.max(1, Math.floor((Date.now() - new Date(v.cho_nvc_tu).getTime()) / 864e5)) : 0);
   const LOC = [["mo", "Đang mở", dangMo, ""], ["cho_nvc", "Chờ nhà xe", (v) => v.trang_thai === "cho_nvc", "do"],
+    ["qua_han", "⏰ Quá hạn", (v) => quaHan(v) > 0, "do"],
     ["cho_kho", "Chờ kho", (v) => v.trang_thai === "cho_kho", "doi"], ["dong", "Đã xong", (v) => v.trang_thai === "dong", ""],
     ["huy", "Đã huỷ", (v) => v.trang_thai === "huy", ""], ["tat", "Tất cả", () => true, ""]];
   const T = { kho: false, uid: "", vu: [], loc: "mo", nvc: "", q: "", ct: null, sua: null, xoa: [], anhMoi: [], don: new Map(), hen: null,
@@ -31,8 +37,9 @@
     if (kho) {
       await taiHang();
       donHetHan();
+      nhacQuaHan();
       clearInterval(T.hen);
-      T.hen = setInterval(() => { if (document.visibilityState === "visible") taiVu(); }, 2 * 60 * 1000);
+      T.hen = setInterval(() => { if (document.visibilityState === "visible") { taiVu(); nhacQuaHan(); } }, 2 * 60 * 1000);
     }
     await taiVu();
   };
@@ -177,7 +184,8 @@
     });
     const f = LOC.find((x) => x[0] === T.loc)[2];
     const ds = T.vu.filter((v) => hop(v) && f(v)
-      && (!T.q || khongDau([v.ma, v.ma_chot, v.ds_mb, v.ds_quan, v.ds_nguon, v.ten_nvc, v.ghi_chu].join(" ")).includes(T.q)));
+      && (!T.q || khongDau([v.ma, v.ma_chot, v.ds_mb, v.ds_quan, v.ds_nguon, v.ten_nvc, v.ghi_chu].join(" ")).includes(T.q)))
+      .sort((a, b) => quaHan(b) - quaHan(a));          // vụ quá hạn lên đầu (sort ổn định → còn lại giữ thứ tự cập nhật)
     const box = $("th-ds"); box.innerHTML = "";
     if (!ds.length) {
       box.appendChild(el("div", "trong", T.kho ? "Chưa có vụ thiếu hàng nào ở mục này — bấm ➕ Báo thiếu hàng để tạo."
@@ -185,7 +193,8 @@
       return;
     }
     ds.forEach((v) => {
-      const r = el("div", "dong-th st-" + v.trang_thai); r.tabIndex = 0;
+      const qh = quaHan(v);
+      const r = el("div", "dong-th st-" + v.trang_thai + (qh ? " qua-han" : "")); r.tabIndex = 0;
       r.onclick = () => moVu(v.id);
       r.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); moVu(v.id); } };
       const a = el("div", "c1"); a.appendChild(el("b", "mb", v.ma));
@@ -206,6 +215,7 @@
       r.appendChild(c3);
       const c4 = el("div", "c4"); const [chu, lop] = TT[v.trang_thai];
       c4.appendChild(el("span", "the " + lop, chu));
+      if (qh) c4.appendChild(el("small", "qh", `⏰ Quá hạn ${qh} ngày`));
       if (dangMo(v) && v.khong) c4.appendChild(el("small", "loi-nho", ` · ${v.khong} mã kho không đồng ý`));
       r.appendChild(c4);
       r.appendChild(el("div", "c5", gio(v.cap_nhat)));
@@ -296,6 +306,7 @@
     const dau = el("div", "ct-dau"), t = el("div");
     t.appendChild(el("h3", null, `⚠ ${vu.ma}${T.kho ? " · " + vu.ten_nvc : ""}`));
     t.appendChild(el("span", "the " + TT[vu.trang_thai][1], TT[vu.trang_thai][0]));
+    if (quaHan(vu)) t.append(" ", el("span", "the qh-the", `⏰ Quá hạn ${quaHan(vu)} ngày — nhà xe chưa có phương án`));
     const x = el("button", "nut", "✕"); x.type = "button"; x.setAttribute("aria-label", "Đóng"); x.onclick = () => $("d-th").close();
     dau.append(t, x); box.appendChild(dau);
     box.appendChild(el("p", "th-phu", [vu.ma_chot && `Phiếu chốt: ${vu.ma_chot}`, vu.ngay_xe && `Giao xe: ${vn(vu.ngay_xe)}`,
@@ -619,6 +630,12 @@
     if (error) { toast(error.message, 5000); return; }
     await sb.storage.from(KHO_ANH).remove([dd]);
     await moVu(T.ct.vu.id); taiVu();
+  }
+  // ⏰ Kho mở trang: nhờ web nhắc nhà xe các vụ quá hạn (tối đa 30 phút / lần từ máy này; web giới hạn mỗi vụ 1 lần / 24 giờ)
+  async function nhacQuaHan() {
+    if (Date.now() - (T.nhac || 0) < 30 * 60e3) return;
+    T.nhac = Date.now();
+    try { const { data } = await sb.rpc("nvc_kho_nhac_qua_han"); if (data) taiVu(); } catch (e) { /* lần sau */ }
   }
   // Vụ đóng / huỷ quá 90 ngày: xoá ảnh qua Storage API (SQL không xoá được tệp) rồi xoá vụ — chạy âm thầm khi kho mở trang
   async function donHetHan() {
