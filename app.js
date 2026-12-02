@@ -10,7 +10,7 @@
   const MOC = "2026-11-26";
   const COT = "id,ngay_xe,du_lieu,cu,ban,huy,cap_nhat,xn_ban,xn_nguoi,xn_luc,can_xem";
   const S = { tk: null, hang: null, rows: new Map(), tu: "", den: "", loc: "can", q: "", chon: new Set(), moc: "", mocXn: "",
-    them: [], hen: null };
+    them: [], hen: null, ph: new Map(), ht: "", goiY: new Map() };
   const p2 = (n) => String(n).padStart(2, "0");
   const iso = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
   const congNgay = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
@@ -59,10 +59,17 @@
     $("man-dn").classList.add("hidden"); $("man-chinh").classList.remove("hidden");
     S.tu = S.tu || (congNgay(-2) < MOC ? MOC : congNgay(-2)); S.den = S.den || congNgay(7);
     $("l-tu").value = S.tu; $("l-den").value = S.den; $("l-tu").min = MOC; $("l-den").min = MOC;
+    $("t-mau-ma").textContent = `${(S.hang.ma || "").replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase()}-${p2(new Date().getDate())}${p2(new Date().getMonth() + 1)}${String(new Date().getFullYear()).slice(2)}-001`;
     await taiDu(true);
     taiThem();
+    taiPhanHoi();
     clearInterval(S.hen);
-    S.hen = setInterval(() => { if (document.visibilityState === "visible") taiDu(false); }, 3 * 60 * 1000);
+    // Tự làm mới 3 phút / lần khi đang mở: chỉ lấy phần đổi; phản hồi chỉ tải lại khi còn phản hồi chờ kho trả lời (ít truyền tải)
+    S.hen = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      taiDu(false);
+      if ([...S.ph.values()].some((ds) => ds.some((x) => x.trang_thai === "moi"))) taiPhanHoi();
+    }, 3 * 60 * 1000);
   }
 
   // ── TẢI ĐƠN ──
@@ -97,6 +104,7 @@
         if (r.xn_luc && r.xn_luc > S.mocXn) S.mocXn = r.xn_luc;
       });
       if (!dau && rows.length) toast(`↻ ${rows.length} đơn vừa thay đổi`);
+      capNhatGoiY();
       ve();
     } catch (e) {
       if (/JWT|token/i.test(e.message || "")) { hienDn("Phiên đăng nhập hết hạn — đăng nhập lại"); return; }
@@ -117,6 +125,7 @@
     const d = r.du_lieu || {};
     return khongDau([d.mb, d.kh, d.q, d.dc, d.kv, d.ht, d.xc, d.lx, d.g1, d.g2, d.goc, d.f].join(" ")).includes(S.q);
   };
+  const khopHt = (r) => !S.ht || (r.du_lieu || {}).nh === S.ht;
   function loc() {
     const tat = [...S.rows.values()];
     const can = tat.filter((r) => r.can_xem);
@@ -126,7 +135,7 @@
     const theo = { can: can, moi: can.filter((r) => ttCua(r) === "moi"), doi: can.filter((r) => ttCua(r) === "doi"),
       huy: can.filter((r) => ttCua(r) === "huy"), tat: tat.filter((r) => trongKhoang(r) && (!r.huy || r.can_xem)),
       da: tat.filter((r) => ttCua(r) === "da") }[S.loc] || [];
-    return { dem, ds: theo.filter(khopQ).sort((a, b) => (a.ngay_xe || "9999").localeCompare(b.ngay_xe || "9999")
+    return { dem, ds: theo.filter((r) => khopQ(r) && khopHt(r)).sort((a, b) => (a.ngay_xe || "9999").localeCompare(b.ngay_xe || "9999")
       || ((a.du_lieu || {}).xc || (a.du_lieu || {}).ht || "").localeCompare((b.du_lieu || {}).xc || (b.du_lieu || {}).ht || "", "vi")
       || ((a.du_lieu || {}).ts || "").localeCompare((b.du_lieu || {}).ts || "")) };
   }
@@ -152,7 +161,7 @@
     const bang = $("bang"); bang.innerHTML = "";
     if (S.dangTai) {                      // mở lại trang: chưa tải xong thì KHÔNG báo "không có đơn" / cho bấm Excel
       bang.appendChild(el("div", "trong", "⏳ Đang tải đơn…"));
-      $("b-ghi-nhan").disabled = true; $("b-excel").disabled = true;
+      $("b-ghi-nhan").disabled = true; $("b-excel").disabled = true; $("b-bo-ghi").classList.add("hidden");
       $("b-ghi-nhan").textContent = "✓ Ghi nhận"; $("b-excel").textContent = "📥 Tải Excel"; $("hd-chu").textContent = "";
       return;
     }
@@ -181,8 +190,13 @@
     }
     const chon = ds.filter((r) => S.chon.has(r.id));
     const canGhi = (chon.length ? chon : ds).filter((r) => r.can_xem);
-    $("b-ghi-nhan").textContent = canGhi.length ? `✓ Ghi nhận ${canGhi.length} đơn${chon.length ? " đã chọn" : ""}` : "✓ Ghi nhận";
+    const chuGhi = S.loc === "huy" ? "✓ Xác nhận huỷ" : "✓ Ghi nhận";
+    $("b-ghi-nhan").textContent = canGhi.length ? `${chuGhi} ${canGhi.length} đơn${chon.length ? " đã chọn" : ""}` : chuGhi;
     $("b-ghi-nhan").disabled = !canGhi.length;
+    // Bỏ ghi nhận chỉ hiện khi đang xem "đã ghi nhận" hoặc đã tick chọn — tránh bấm nhầm bỏ cả danh sách
+    const boGhi = (chon.length ? chon : ds).filter((r) => r.xn_ban != null && !r.can_xem);
+    $("b-bo-ghi").classList.toggle("hidden", !boGhi.length || (!chon.length && S.loc !== "da"));
+    $("b-bo-ghi").textContent = `↩ Bỏ ghi nhận ${boGhi.length} đơn`;
     const xuat = (chon.length ? chon : ds).filter((r) => !r.huy);
     $("b-excel").textContent = `📥 Tải Excel (${xuat.length} đơn)`;
     $("b-excel").disabled = !xuat.length;
@@ -212,8 +226,98 @@
     const c5 = el("span", "c-dt"); if (d.dt) c5.appendChild(el("small", null, `📞 ${d.dt}`)); if (d.f) c5.appendChild(el("small", null, d.f));
     row.appendChild(c5);
     if (tt === "doi" && r.cu) { const ct = chuDoi(r); if (ct) row.appendChild(el("div", "doi-chi-tiet", `Đổi: ${ct}`)); }
+    const phs = S.ph.get(r.id) || [];
+    const cph = el("div", "ph-dong");
+    const nut = el("button", "nut-ph", phs.length ? `💬 ${phs.length}` : "💬 Phản hồi");
+    nut.type = "button"; nut.title = "Báo kho: không lấy đơn này / ghi chú";
+    nut.onclick = (e) => { e.stopPropagation(); moPhanHoi(r); };
+    cph.appendChild(nut);
+    if (phs.length) cph.appendChild(el("small", "ph-" + phs[0].trang_thai, chuPh(phs[0])));
+    row.appendChild(cph);
     return row;
   }
+
+  // ── 💬 PHẢN HỒI THEO ĐƠN (không lấy / ghi chú) · ↩ BỎ GHI NHẬN · GỢI Ý QUÁN ──
+  const chuPh = (x) => `${x.loai === "khong_lay" ? "🚫 Báo không lấy" : "📝 Ghi chú"}${x.noi_dung ? ": " + x.noi_dung : ""} · `
+    + `${x.trang_thai === "moi" ? "⏳ chờ kho xem" : "✓ kho đã xem"}${x.kho_tra_loi ? " — Kho: " + x.kho_tra_loi : ""}`;
+  async function taiPhanHoi() {
+    const { data, error } = await sb.from("nvc_phan_hoi").select("id,don_id,loai,noi_dung,tao_luc,trang_thai,kho_tra_loi")
+      .order("tao_luc", { ascending: false }).limit(500);
+    if (error) return;                      // web chưa cài phản hồi → bỏ qua, không làm phiền nhà xe
+    S.ph.clear();
+    (data || []).forEach((x) => { if (!S.ph.has(x.don_id)) S.ph.set(x.don_id, []); S.ph.get(x.don_id).push(x); });
+    if (!S.dangTai) ve();
+  }
+  let phDon = null;
+  function moPhanHoi(r) {
+    phDon = r;
+    const d = r.du_lieu || {};
+    $("ph-don").textContent = [d.q || "(không tên)", d.mb, r.ngay_xe ? "giao xe " + vn(r.ngay_xe) : "", r.huy ? "đã huỷ" : ""].filter(Boolean).join(" · ");
+    $("ph-nd").value = ""; $("ph-loi").textContent = "";
+    const box = $("ph-cu"); box.innerHTML = "";
+    (S.ph.get(r.id) || []).forEach((x) => {
+      const c = el("div", "ph-muc");
+      c.appendChild(el("span", null, `${gio(x.tao_luc)} · ${chuPh(x)}`));
+      if (x.trang_thai === "moi") {
+        const b = el("button", "nut-ph", "Rút lại"); b.type = "button";
+        b.onclick = async () => {
+          const { error } = await sb.rpc("nvc_rut_phan_hoi", { p_id: x.id });
+          if (error) { $("ph-loi").textContent = error.message; return; }
+          await taiPhanHoi(); moPhanHoi(r);
+        };
+        c.appendChild(b);
+      }
+      box.appendChild(c);
+    });
+    if (!$("d-ph").open) $("d-ph").showModal();
+  }
+  $("ph-dong").onclick = () => $("d-ph").close();
+  $("f-ph").onsubmit = async (e) => {
+    e.preventDefault();
+    if (!phDon) return;
+    const loai = (document.querySelector('input[name="ph-loai"]:checked') || {}).value || "ghi_chu";
+    const nd = $("ph-nd").value.trim();
+    if (loai === "ghi_chu" && !nd) { $("ph-loi").textContent = "Nhập nội dung ghi chú"; return; }
+    $("ph-gui").disabled = true;
+    const { error } = await sb.rpc("nvc_gui_phan_hoi", { p_id: phDon.id, p_loai: loai, p_noi_dung: nd });
+    $("ph-gui").disabled = false;
+    if (error) { $("ph-loi").textContent = error.message; return; }
+    $("d-ph").close();
+    toast("✓ Đã gửi phản hồi — kho sẽ kiểm tra và báo lại");
+    taiPhanHoi();
+  };
+  $("b-bo-ghi").onclick = async () => {
+    const { ds } = loc();
+    const chon = ds.filter((r) => S.chon.has(r.id));
+    const ids = (chon.length ? chon : ds).filter((r) => r.xn_ban != null && !r.can_xem).map((r) => r.id);
+    if (!ids.length || !confirm(`Bỏ ghi nhận ${ids.length} đơn? Các đơn này sẽ về lại "cần xem".`)) return;
+    $("b-bo-ghi").disabled = true;
+    const { data, error } = await sb.rpc("nvc_bo_ghi_nhan", { p_ids: ids });
+    $("b-bo-ghi").disabled = false;
+    if (error) { toast("Lỗi bỏ ghi nhận: " + error.message, 6000); return; }
+    ids.forEach((id) => { const r = S.rows.get(id); if (r) Object.assign(r, { xn_ban: null, xn_nguoi: null, xn_luc: null, can_xem: true }); });
+    S.chon.clear();
+    toast(`↩ Đã bỏ ghi nhận ${data} đơn`);
+    ve();
+  };
+  // Gợi ý tên quán / địa chỉ lấy từ chính các đơn đã tải (không tải thêm gì)
+  function capNhatGoiY() {
+    const m = new Map();
+    S.rows.forEach((r) => { const d = r.du_lieu || {}; if (d.q && !m.has(d.q)) m.set(d.q, d.dc || ""); });
+    S.goiY = m;
+    const dq = $("ds-quan"), dd = $("ds-dc"), dcs = new Set();
+    dq.innerHTML = ""; dd.innerHTML = "";
+    [...m.keys()].sort((a, b) => a.localeCompare(b, "vi")).slice(0, 800).forEach((q) => {
+      const o = el("option"); o.value = q; if (m.get(q)) { o.label = m.get(q); dcs.add(m.get(q)); }
+      dq.appendChild(o);
+    });
+    [...dcs].slice(0, 800).forEach((v) => { const o = el("option"); o.value = v; dd.appendChild(o); });
+  }
+  $("t-q").addEventListener("change", () => {
+    const dc = S.goiY.get($("t-q").value.trim());
+    if (dc && !$("t-dc").value.trim()) $("t-dc").value = dc;
+  });
+  $("l-ht").onchange = () => { S.ht = $("l-ht").value; S.chon.clear(); ve(); };
 
   // ── LỌC NGÀY / TÌM ──
   const doiNgay = () => {
@@ -279,6 +383,7 @@
       const d = x.du_lieu || {}, c = el("div", "the-them " + x.trang_thai);
       const a = el("div");
       a.appendChild(el("b", null, `${d.q || "(không tên)"}${d.mb ? " · " + d.mb : ""}`));
+      if (d.mbt) a.appendChild(el("small", "mb", `Mã báo: ${d.mbt}`));
       a.appendChild(el("small", null, [d.dc, d.nx ? "giao xe " + vn(d.nx) : "", d.kg ? `${d.kg} kg` : "", d.m3 ? `${d.m3} m3` : "", d.xe, d.g]
         .filter(Boolean).join(" · ")));
       a.appendChild(el("small", null, `Báo lúc ${gio(x.tao_luc)} · ${x.nguoi}` + (x.ghi_chu_kho ? ` · Kho: ${x.ghi_chu_kho}` : "")));
@@ -305,12 +410,13 @@
     const p = { mb: g("t-mb"), q: g("t-q"), dc: g("t-dc"), nx: g("t-nx"), kg: Number(g("t-kg")) || 0, m3: Number(g("t-m3")) || 0, xe: g("t-xe"), g: g("t-g") };
     if (!p.q && !p.mb) { $("t-loi").textContent = "Nhập tên quán hoặc mã bill"; return; }
     $("t-nut").disabled = true; $("t-loi").textContent = "";
-    const { error } = await sb.rpc("nvc_bao_them", { p });
+    const { data: idMoi, error } = await sb.rpc("nvc_bao_them", { p });
     $("t-nut").disabled = false;
     if (error) { $("t-loi").textContent = error.message; return; }
     ["t-mb", "t-q", "t-dc", "t-kg", "t-m3", "t-xe", "t-g"].forEach((id) => { $(id).value = ""; });
-    toast("✓ Đã gửi báo đơn thiếu cho kho");
-    taiThem();
+    await taiThem();
+    const x = S.them.find((t) => t.id === idMoi);
+    toast(x && x.du_lieu && x.du_lieu.mbt ? `✓ Đã gửi báo đơn thiếu — mã báo ${x.du_lieu.mbt}` : "✓ Đã gửi báo đơn thiếu cho kho", 5000);
   };
 
   sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") $("man-chinh").classList.add("hidden"); });
