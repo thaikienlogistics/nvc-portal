@@ -10,10 +10,11 @@
   const MOC = "2026-11-26";
   const COT = "id,ngay_xe,du_lieu,cu,ban,huy,cap_nhat,xn_ban,xn_nguoi,xn_luc,can_xem,len_web";
   const S = { tk: null, hang: null, rows: new Map(), tu: "", den: "", loc: "can", q: "", chon: new Set(), moc: "", mocXn: "",
-    them: [], hen: null, ph: new Map(), ht: "", goiY: new Map() };
+    them: [], hen: null, ph: new Map(), ht: "", goiY: new Map(), nhanh: "", mbTu: "" };
   const p2 = (n) => String(n).padStart(2, "0");
   const iso = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
   const congNgay = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
+  const NHANH = [["Hôm nay", 0, 0], ["Ngày mai", 1, 1], ["7 ngày tới", 0, 7], ["7 ngày qua", -7, 0]];
   const vn = (s) => { s = String(s || ""); return /^\d{4}-\d{2}-\d{2}/.test(s) ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : s; };
   const gio = (s) => { if (!s) return ""; const d = new Date(s); return `${p2(d.getHours())}:${p2(d.getMinutes())} ${p2(d.getDate())}/${p2(d.getMonth() + 1)}`; };
   const THU = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
@@ -57,9 +58,9 @@
     document.title = `${S.hang.ten} — Đơn giao`;
     $("h-ten").textContent = `🚚 ${S.hang.ten} — đơn kho giao`;
     $("man-dn").classList.add("hidden"); $("man-chinh").classList.remove("hidden");
-    S.tu = S.tu || (congNgay(-2) < MOC ? MOC : congNgay(-2)); S.den = S.den || congNgay(7);
-    $("l-tu").value = S.tu; $("l-den").value = S.den; $("l-tu").min = MOC; $("l-den").min = MOC;
-    $("t-mau-ma").textContent = `${(S.hang.ma || "").replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase()}-${p2(new Date().getDate())}${p2(new Date().getMonth() + 1)}${String(new Date().getFullYear()).slice(2)}-001`;
+    docNgay();
+    $("l-tu").value = S.tu; $("l-den").value = S.den; $("l-tu").min = MOC; $("l-den").min = MOC; veNhanh();
+    $("t-mau-ma").textContent = maBao(1);
     await taiDu(true);
     taiThem();
     taiPhanHoi();
@@ -383,16 +384,31 @@
   $("l-ht").onchange = () => { S.ht = $("l-ht").value; S.chon.clear(); ve(); };
 
   // ── LỌC NGÀY / TÌM ──
-  const doiNgay = () => {
+  // Khoảng ngày nhớ theo TỪNG tài khoản trên máy này tới khi chọn lại: bấm nút nhanh → nhớ tên nút (mai mở "Hôm nay"
+  // vẫn là ngày mai đó), chọn tay → nhớ đúng ngày đã chọn.
+  const khoaNgay = () => `nvc-ngay:${S.tk.username}`;
+  function docNgay() {
+    let v = null;
+    try { v = JSON.parse(localStorage.getItem(khoaNgay()) || "null"); } catch (e) { /* */ }
+    const n = v && NHANH.find((x) => x[0] === v.n);
+    S.nhanh = n ? n[0] : "";
+    const [tu, den] = n ? [congNgay(n[1]), congNgay(n[2])] : v && v.tu && v.den ? [v.tu, v.den] : [congNgay(-2), congNgay(7)];
+    S.tu = tu < MOC ? MOC : tu; S.den = den < S.tu ? S.tu : den;
+  }
+  function veNhanh() { $("l-nhanh").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.textContent === S.nhanh)); }
+  const doiNgay = (nhanh) => {
     S.tu = $("l-tu").value || MOC; S.den = $("l-den").value || S.tu;
     if (S.tu < MOC) S.tu = MOC;
+    S.nhanh = typeof nhanh === "string" ? nhanh : "";
+    try { localStorage.setItem(khoaNgay(), JSON.stringify(S.nhanh ? { n: S.nhanh } : { tu: S.tu, den: S.den })); } catch (e) { /* */ }
+    veNhanh();
     if (S.loc !== "can" && S.loc !== "moi" && S.loc !== "doi" && S.loc !== "huy") S.chon.clear();
     taiDu(true);
   };
   $("l-tu").onchange = doiNgay; $("l-den").onchange = doiNgay;
-  [["Hôm nay", 0, 0], ["Ngày mai", 1, 1], ["7 ngày tới", 0, 7], ["7 ngày qua", -7, 0]].forEach(([t, a, b]) => {
+  NHANH.forEach(([t, a, b]) => {
     const n = el("button", null, t); n.type = "button";
-    n.onclick = () => { $("l-tu").value = congNgay(a) < MOC ? MOC : congNgay(a); $("l-den").value = congNgay(b); S.loc = "tat"; doiNgay(); };
+    n.onclick = () => { $("l-tu").value = congNgay(a) < MOC ? MOC : congNgay(a); $("l-den").value = congNgay(b); S.loc = "tat"; doiNgay(t); };
     $("l-nhanh").appendChild(n);
   });
   let henQ = null;
@@ -446,7 +462,7 @@
       const d = x.du_lieu || {}, c = el("div", "the-them " + x.trang_thai);
       const a = el("div");
       a.appendChild(el("b", null, `${d.q || "(không tên)"}${d.mb ? " · " + d.mb : ""}`));
-      if (d.mbt) a.appendChild(el("small", "mb", `Mã báo: ${d.mbt}`));
+      if (d.mbt && d.mbt !== d.mb) a.appendChild(el("small", "mb", `Mã báo: ${d.mbt}`));
       a.appendChild(el("small", null, [d.dc, d.nx ? "giao xe " + vn(d.nx) : "", d.kg ? `${d.kg} kg` : "", d.m3 ? `${d.m3} m3` : "", d.xe, d.g]
         .filter(Boolean).join(" · ")));
       a.appendChild(el("small", null, `Báo lúc ${gio(x.tao_luc)} · ${x.nguoi}` + (x.ghi_chu_kho ? ` · Kho: ${x.ghi_chu_kho}` : "")));
@@ -467,19 +483,43 @@
       box.appendChild(c);
     });
   }
+  function maBao(n) {
+    const d = new Date();
+    return `${(S.hang.ma || "").replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase()}-${p2(d.getDate())}${p2(d.getMonth() + 1)}`
+      + `${String(d.getFullYear()).slice(2)}-${String(n).padStart(3, "0")}`;
+  }
+  // ⚡ Tự động: điền trước số đoán theo danh sách đã báo hôm nay; server cấp số chính thức khi gửi (2 người báo cùng lúc không trùng)
+  $("t-mb-tu").onclick = () => {
+    const hn = iso(new Date());
+    S.mbTu = maBao(S.them.filter((x) => iso(new Date(x.tao_luc)) === hn).length + 1);
+    $("t-mb").value = S.mbTu;
+  };
+  $("t-mb-dan").onclick = async () => {
+    try {
+      const t = ((await navigator.clipboard.readText()) || "").trim().split(/\r?\n/)[0].trim().slice(0, 60);
+      if (!t) { toast("Chưa copy mã bill nào"); return; }
+      $("t-mb").value = t; S.mbTu = "";
+    } catch (er) {
+      $("t-mb").focus();
+      toast("Trình duyệt chưa cho dán tự động — bấm giữ ô mã bill rồi chọn Dán (máy tính: Ctrl+V)", 5000);
+    }
+  };
   $("f-them").onsubmit = async (e) => {
     e.preventDefault();
     const g = (id) => $(id).value.trim();
     const p = { mb: g("t-mb"), q: g("t-q"), dc: g("t-dc"), nx: g("t-nx"), kg: Number(g("t-kg")) || 0, m3: Number(g("t-m3")) || 0, xe: g("t-xe"), g: g("t-g") };
     if (!p.q && !p.mb) { $("t-loi").textContent = "Nhập tên quán hoặc mã bill"; return; }
+    if (S.mbTu && p.mb === S.mbTu) p.tu_dong = true;
     $("t-nut").disabled = true; $("t-loi").textContent = "";
     const { data: idMoi, error } = await sb.rpc("nvc_bao_them", { p });
     $("t-nut").disabled = false;
     if (error) { $("t-loi").textContent = error.message; return; }
     ["t-mb", "t-q", "t-dc", "t-kg", "t-m3", "t-xe", "t-g"].forEach((id) => { $(id).value = ""; });
+    S.mbTu = "";
     await taiThem();
-    const x = S.them.find((t) => t.id === idMoi);
-    toast(x && x.du_lieu && x.du_lieu.mbt ? `✓ Đã gửi báo đơn thiếu — mã báo ${x.du_lieu.mbt}` : "✓ Đã gửi báo đơn thiếu cho kho", 5000);
+    const d = (S.them.find((t) => t.id === idMoi) || {}).du_lieu || {};
+    toast(p.tu_dong && d.mb ? `✓ Đã gửi báo đơn thiếu — mã bill ${d.mb}`
+      : d.mbt ? `✓ Đã gửi báo đơn thiếu — mã báo ${d.mbt}` : "✓ Đã gửi báo đơn thiếu cho kho", 5000);
   };
 
   sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") $("man-chinh").classList.add("hidden"); });

@@ -68,6 +68,10 @@ header .nut{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);c
 .loc .tim{flex:1;min-width:200px}
 .nhanh{display:flex;gap:4px;flex-wrap:wrap}
 .nhanh button{padding:6px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface);font-size:.82rem}
+.nhanh button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.mb-o{display:flex;gap:6px}
+.mb-o input{flex:1;min-width:0}
+.mb-o .nut{min-height:0;padding:0 10px;font-size:.82rem;white-space:nowrap;color:var(--text)}
 .hanh-dong{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;padding:8px 12px;background:var(--surface);
   border:1px solid var(--border);border-radius:12px}
 .hanh-dong .chu{flex:1;min-width:180px;font-size:.85rem;color:var(--muted)}
@@ -198,9 +202,11 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
     <div id="tab-them" class="hidden">
       <form class="form-them" id="f-them">
         <label class="o">Tên quán *<input id="t-q" list="ds-quan" maxlength="200" autocomplete="off" placeholder="Gõ để chọn quán có sẵn hoặc nhập mới"></label>
-        <label class="o">Mã bill trên đơn (nếu có)<input id="t-mb" maxlength="60" autocomplete="off"></label>
+        <div class="o">Mã bill trên đơn<span class="mb-o"><input id="t-mb" maxlength="60" autocomplete="off" placeholder="Gõ hoặc dán" aria-label="Mã bill trên đơn">
+          <button type="button" class="nut" id="t-mb-tu" title="Không có mã bill: lấy mã tự động theo nhà xe">⚡ Tự động</button>
+          <button type="button" class="nut" id="t-mb-dan" title="Dán mã bill vừa copy">📋 Dán</button></span></div>
         <label class="o rong2">Địa chỉ<input id="t-dc" list="ds-dc" maxlength="300" autocomplete="off" placeholder="Chọn quán có sẵn sẽ tự điền"></label>
-        <p class="goi-y">Mã báo thiếu tự sinh theo nhà xe (vd <b id="t-mau-ma">AME-021226-001</b>) — hiện riêng, khác mã bill của kho. Kho xác nhận xong sẽ kéo đơn vào phần mềm.</p>
+        <p class="goi-y">Đơn không có mã bill → bấm ⚡ Tự động để lấy mã theo nhà xe (vd <b id="t-mau-ma">AME-021226-001</b>). Kho xác nhận xong sẽ kéo đơn vào phần mềm.</p>
         <label class="o">Ngày giao xe<input id="t-nx" type="date"></label>
         <label class="o">KG<input id="t-kg" type="number" step="any" min="0" inputmode="decimal"></label>
         <label class="o">M3<input id="t-m3" type="number" step="any" min="0" inputmode="decimal"></label>
@@ -244,8 +250,8 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261202-6"></script>
-<script src="excel.js?v=20261202-6"></script>
-<script src="app.js?v=20261202-6"></script>
+<script src="config.js?v=20261202-7"></script>
+<script src="excel.js?v=20261202-7"></script>
+<script src="app.js?v=20261202-7"></script>
 </body>
 </html>
