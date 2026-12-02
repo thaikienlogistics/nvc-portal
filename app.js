@@ -82,6 +82,15 @@
       if (data.length < 1000) return ra;
     }
   }
+  // (02/12) id đơn đổi từ số dòng sang mã bill; tải dần không thấy dòng bị đổi / xoá → bỏ dòng id cũ cùng mã bill.
+  const maBill = (r) => String((r.du_lieu || {}).mb || "").trim();
+  function boIdCu(r) {
+    const mb = maBill(r);
+    if (!mb || String(r.id).split("~")[0] !== mb) return;
+    S.rows.forEach((x, id) => {
+      if (id !== r.id && String(id).split("~")[0] !== mb && maBill(x) === mb) { S.rows.delete(id); S.chon.delete(id); }
+    });
+  }
   async function taiDu(dau) {
     $("b-tai-lai").disabled = true;
     if (dau) { S.dangTai = true; ve(); }
@@ -98,6 +107,7 @@
           .or(`cap_nhat.gt.${S.moc || MOC},xn_luc.gt.${S.mocXn || MOC}`).order("id"));
       }
       rows.forEach((r) => {
+        if (!dau) boIdCu(r);
         if (!dau && !S.rows.has(r.id) && !r.can_xem && r.ngay_xe && (r.ngay_xe < S.tu || r.ngay_xe > S.den)) return;
         S.rows.set(r.id, r);
         if (r.cap_nhat > S.moc) S.moc = r.cap_nhat;
