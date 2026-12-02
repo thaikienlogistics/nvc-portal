@@ -9,6 +9,8 @@
   const { sb, $, el, toast, gio, vn, so, khongDau, saoChep, don } = window.NVC;
   const KHO_ANH = "nvc-thieu", ANH_TOI_DA = 3, KHOA_MH = "nvc-ma-hang";
   const XL = { bu_hang: "🚚 Giao bù hàng", boi_thuong: "💵 Bồi thường tiền", tra_hang: "↩ Trả hàng", du_hang: "✓ Đã giao đủ" };
+  const XL_KHO = { kho_bu: "🏭 Kho bù cho quán", ...XL };    // kho tự chốt được thêm "kho bù", nhà xe thì không
+  const coSo = (k) => k === "bu_hang" || k === "tra_hang" || k === "kho_bu";
   const TT = { cho_nvc: ["⏳ Chờ nhà xe xử lý", "moi"], cho_kho: ["📨 Chờ kho xác nhận", "doi"], dong: ["✓ Đã xong", "da"],
     huy: ["Đã huỷ", "huy"] };
   const dangMo = (v) => v && (v.trang_thai === "cho_nvc" || v.trang_thai === "cho_kho");
@@ -201,12 +203,55 @@
     veCt();
     if (!$("d-th").open) $("d-th").showModal();
   }
-  const chuXl = (d) => (d.xu_ly ? [XL[d.xu_ly],
+  const chuXl = (d) => (d.xu_ly ? [XL_KHO[d.xu_ly],
     d.xu_ly === "boi_thuong" && d.tien != null ? tien(d.tien)
-      : (d.xu_ly === "bu_hang" || d.xu_ly === "tra_hang") && d.sl_xu_ly != null ? `${so(d.sl_xu_ly)}${d.dvt ? " " + d.dvt : ""}` : "",
+      : coSo(d.xu_ly) && d.sl_xu_ly != null ? `${so(d.sl_xu_ly)}${d.dvt ? " " + d.dvt : ""}` : "",
     d.nvc_ghi_chu && `(${d.nvc_ghi_chu})`].filter(Boolean).join(" ") : "⏳ Chưa xử lý");
-  const chuXn = (d) => (d.kho_xn === "dong_y" ? `${d.xu_ly === "du_hang" ? "✓ Đồng ý" : "✓ Đã nhận bù"}${d.kho_ghi_chu ? ` (${d.kho_ghi_chu})` : ""}`
+  const chuXn = (d) => (d.xl_ben === "kho" && d.kho_xn === "dong_y" ? `🏭 Kho đã chốt${d.kho_ghi_chu ? ` (${d.kho_ghi_chu})` : ""}`
+    : d.kho_xn === "dong_y" ? `${d.xu_ly === "du_hang" ? "✓ Đồng ý" : "✓ Đã nhận bù"}${d.kho_ghi_chu ? ` (${d.kho_ghi_chu})` : ""}`
     : d.kho_xn === "khong" ? `✗ Không đồng ý${d.kho_ghi_chu ? ": " + d.kho_ghi_chu : ""}` : d.xu_ly ? "⏳ Chưa xác nhận" : "—");
+  // Mã còn sửa được: kho — mọi mã khi vụ mở (kho chốt được cả mã nhà xe chưa xử lý) · nhà xe — mã kho chưa đồng ý / chưa chốt
+  const suaDong = (d, mo) => mo && (T.kho || d.kho_xn !== "dong_y");
+  // Ô số đi kèm cách xử lý: SL (giao bù / trả / kho bù) hoặc tiền (bồi thường); đổi cách → điền sẵn SL thiếu
+  function oSoXl(d, s, n) {
+    const doi = (dau) => {
+      const k = s.value.replace(/^kho:/, "");
+      n.classList.toggle("hidden", !coSo(k) && k !== "boi_thuong");
+      n.placeholder = k === "boi_thuong" ? "Số tiền (đ)" : `Số lượng${d.dvt ? " (" + d.dvt + ")" : ""}`;
+      if (dau) n.value = k === "boi_thuong" ? (d.tien ?? "") : (d.sl_xu_ly ?? "");
+      else n.value = coSo(k) ? d.sl : "";
+    };
+    s.addEventListener("change", () => doi(false)); doi(true);
+  }
+  function oSo() { const n = el("input", "so-xl"); n.type = "number"; n.min = "0"; n.step = "any"; n.inputMode = "decimal"; return n; }
+  // Tick nhiều mã (hoặc Chọn tất cả) → áp 1 cách xử lý cho cả loạt → bấm Gửi / Lưu như thường
+  function thanhLoat(sd) {
+    const o = el("div", "th-loat"), lb = el("label"), tat = el("input"), s = el("select"), b = el("button", "nut", "Áp dụng");
+    tat.type = "checkbox"; lb.append(tat, " Chọn tất cả"); b.type = "button"; s.setAttribute("aria-label", "Cách xử lý cho các mã đã chọn");
+    s.appendChild(new Option("— Cách xử lý cho các mã đã chọn —", ""));
+    if (T.kho) {
+      s.appendChild(new Option("✓ Đồng ý cách nhà xe xử lý", "dong_y"));
+      Object.entries(XL_KHO).forEach(([k, chu]) => s.appendChild(new Option(k === "kho_bu" ? chu : "🏭 Kho chốt: " + chu, "kho:" + k)));
+    } else Object.entries(XL).forEach(([k, chu]) => s.appendChild(new Option(chu, k)));
+    const hop = () => [...sd.querySelectorAll(".th-dong[data-id] input.chon")];
+    tat.onchange = () => hop().forEach((c) => { c.checked = tat.checked; });
+    b.onclick = () => {
+      const chon = hop().filter((c) => c.checked);
+      if (!s.value) { toast("Chọn cách xử lý trước"); return; }
+      if (!chon.length) { toast("Tick chọn mã (hoặc ☑ Chọn tất cả)"); return; }
+      let n = 0;
+      chon.forEach((c) => {
+        const sel = c.closest(".th-dong").querySelector(T.kho ? "select.xn" : "select.xl");
+        if (![...sel.options].some((x) => x.value === s.value)) return;      // "đồng ý" mà nhà xe chưa xử lý mã đó
+        sel.value = s.value; sel.dispatchEvent(new Event("change")); n++;
+      });
+      const nut = T.kho ? "💾 Lưu xử lý / xác nhận" : "📨 Gửi xử lý cho kho";
+      toast(n < chon.length ? `Đã áp cho ${n}/${chon.length} mã — ${chon.length - n} mã nhà xe chưa xử lý nên chưa "đồng ý" được. Bấm ${nut}`
+        : `Đã áp cho ${n} mã — kiểm tra SL rồi bấm ${nut}`, 6000);
+    };
+    o.append(lb, s, b);
+    return o;
+  }
   function veCt() {
     const { vu, dong, anh, ls, url } = T.ct, mo = dangMo(vu), box = $("th-ct");
     box.innerHTML = "";
@@ -225,11 +270,16 @@
     const sa = el("section", "th-sec");
     sa.appendChild(el("h4", null, `📷 Ảnh chứng từ · kho ${soKho}/${ANH_TOI_DA} · nhà xe ${soNx}/${ANH_TOI_DA}`));
     const g = el("div", "th-anh");
+    const xem = anh.filter((a) => !/\.pdf$/i.test(a.duong_dan) && url.get(a.duong_dan))
+      .map((a) => ({ src: url.get(a.duong_dan), chu: `${a.ben === "kho" ? "Kho" : "Nhà xe"} · ${a.nguoi} · ${gio(a.tao_luc)}`, a }));
     anh.forEach((a) => {
       const u = url.get(a.duong_dan) || "", f = el("figure"), lk = el("a");
       lk.href = u || "#"; lk.target = "_blank"; lk.rel = "noopener";
       if (/\.pdf$/i.test(a.duong_dan)) lk.appendChild(el("span", "pdf", "📄 PDF"));
-      else { const im = el("img"); im.src = u; im.loading = "lazy"; im.alt = "Ảnh chứng từ"; lk.appendChild(im); }
+      else {
+        const im = el("img"); im.src = u; im.loading = "lazy"; im.alt = "Ảnh chứng từ"; lk.appendChild(im);
+        lk.onclick = (e) => { e.preventDefault(); xemAnh(xem, xem.findIndex((x) => x.a === a)); };
+      }
       const cap = el("figcaption", null, `${a.ben === "kho" ? "Kho" : "Nhà xe"} · ${gio(a.tao_luc)}`);
       if (mo && (T.kho || a.user_id === T.uid)) {
         const b = el("button", "nut-ph", "✕"); b.type = "button"; b.title = "Gỡ ảnh"; b.onclick = () => goAnh(a); cap.appendChild(b);
@@ -247,10 +297,12 @@
     const daXn = dong.filter((d) => d.kho_xn === "dong_y").length;
     const sd = el("section", "th-sec");
     sd.appendChild(el("h4", null, `📦 Các mã thiếu (${dong.length}) · kho đã xác nhận ${daXn}/${dong.length}`));
+    const loat = dong.filter((d) => suaDong(d, mo)).length >= 2;
+    if (loat) sd.appendChild(thanhLoat(sd));
     const bang = el("div", "th-bang"), d0 = el("div", "th-dong th-dau");
-    ["Mã thiếu", "Nhà xe xử lý", "Kho xác nhận"].forEach((c) => d0.appendChild(el("div", null, c)));
+    ["Mã thiếu", "Cách xử lý", "Kho xác nhận"].forEach((c) => d0.appendChild(el("div", null, c)));
     bang.appendChild(d0);
-    dong.forEach((d, i) => bang.appendChild(dongCt(d, i + 1, mo)));
+    dong.forEach((d, i) => bang.appendChild(dongCt(d, i + 1, mo, loat)));
     sd.appendChild(bang); box.appendChild(sd);
 
     const sl = el("section", "th-sec"); sl.appendChild(el("h4", null, "🕘 Lịch sử & trao đổi"));
@@ -280,52 +332,59 @@
     nut("📋 Chép nội dung", "", () => saoChep(chuVu(), "Đã chép nội dung vụ — dán vào Zalo"));
     if (!T.kho && mo && dong.some((d) => d.kho_xn !== "dong_y")) nut("📨 Gửi xử lý cho kho", "chinh", guiXuLy);
     if (T.kho && mo) {
-      if (dong.some((d) => d.xu_ly)) nut("💾 Lưu xác nhận", "xanh", luuXn);
+      nut("💾 Lưu xử lý / xác nhận", "xanh", luuXn);
       nut("✏️ Sửa vụ", "", () => moTao(T.ct)); nut("🔒 Đóng vụ", "", () => doiTt("dong")); nut("🗑 Huỷ vụ", "", () => doiTt("huy"));
     }
     if (T.kho && !mo) nut("↺ Mở lại vụ", "", () => doiTt("mo"));
     box.appendChild(nb);
   }
-  function dongCt(d, stt, mo) {
+  function dongCt(d, stt, mo, loat) {
     const r = el("div", "th-dong xl-" + (d.kho_xn === "dong_y" ? "ok" : d.kho_xn === "khong" ? "khong" : d.xu_ly ? "cho" : "moi"));
     r.dataset.id = d.id;
-    const a = el("div", "th-ma");
-    a.appendChild(el("b", null, `${stt}. ${d.mb || d.ma_hang || d.hang || "—"}`));
+    const a = el("div", "th-ma"), tieu = el("b", null, `${stt}. ${d.mb || d.ma_hang || d.hang || "—"}`);
+    if (loat && suaDong(d, mo)) {
+      const lb = el("label", "chon-ma"), cb = el("input", "chon"); cb.type = "checkbox"; cb.setAttribute("aria-label", "Chọn mã này");
+      lb.append(cb, tieu); a.appendChild(lb);
+    } else a.appendChild(tieu);
     if (d.quan) a.appendChild(el("span", null, d.quan));
     a.appendChild(el("span", null, [d.mb && d.ma_hang, (d.mb || d.ma_hang) && d.hang, `thiếu ${so(d.sl)}${d.dvt ? " " + d.dvt : ""}`]
       .filter(Boolean).join(" · ")));
-    const b = el("div", "th-nvc"); b.appendChild(el("small", "nhan", "Nhà xe xử lý"));
-    if (!T.kho && mo && d.kho_xn !== "dong_y") {
+    const b = el("div", "th-nvc"); b.appendChild(el("small", "nhan", "Cách xử lý"));
+    if (!T.kho && suaDong(d, mo)) {
       const s = el("select", "xl"); s.setAttribute("aria-label", "Cách xử lý");
       s.appendChild(new Option("— Chọn cách xử lý —", ""));
       Object.entries(XL).forEach(([k, chu]) => s.appendChild(new Option(chu, k)));
       s.value = d.xu_ly;
-      const n = el("input", "so-xl"); n.type = "number"; n.min = "0"; n.step = "any"; n.inputMode = "decimal";
-      const gc = el("input", "gc"); gc.placeholder = "Ghi chú (vd: giao bù ngày 05/12)"; gc.maxLength = 500; gc.value = d.nvc_ghi_chu || "";
-      const doi = (dau) => {
-        const k = s.value;
-        n.classList.toggle("hidden", !k || k === "du_hang");
-        n.placeholder = k === "boi_thuong" ? "Số tiền (đ)" : `Số lượng${d.dvt ? " (" + d.dvt + ")" : ""}`;
-        if (dau) n.value = k === "boi_thuong" ? (d.tien ?? "") : (d.sl_xu_ly ?? "");
-        else n.value = k === "bu_hang" || k === "tra_hang" ? d.sl : "";
-      };
-      s.onchange = () => doi(false); doi(true);
+      const n = oSo(), gc = el("input", "gc");
+      gc.placeholder = "Ghi chú (vd: giao bù ngày 05/12)"; gc.maxLength = 500; gc.value = d.nvc_ghi_chu || "";
+      oSoXl(d, s, n);
       const h = el("div", "hang-xl"); h.append(s, n);
       b.append(h, gc);
       if (d.kho_xn === "khong") b.appendChild(el("small", "loi-nho", `Kho không đồng ý${d.kho_ghi_chu ? ": " + d.kho_ghi_chu : ""} — sửa lại rồi gửi`));
     } else {
       b.appendChild(el("span", null, chuXl(d)));
-      if (d.nvc_luc) b.appendChild(el("small", "mo", `${d.nvc_nguoi} · ${gio(d.nvc_luc)}`));
+      if (d.nvc_luc) b.appendChild(el("small", "mo", `${d.xl_ben === "kho" ? "🏭 Kho chốt · " : ""}${d.nvc_nguoi} · ${gio(d.nvc_luc)}`));
     }
     const c = el("div", "th-kho"); c.appendChild(el("small", "nhan", "Kho xác nhận"));
-    if (T.kho && mo && d.xu_ly) {
-      const s = el("select", "xn"); s.setAttribute("aria-label", "Kho xác nhận");
-      [["", "— Chưa xác nhận —"], ["dong_y", d.xu_ly === "du_hang" ? "✓ Đồng ý (đã giao đủ)" : "✓ Đã nhận bù / đồng ý"],
-        ["khong", "✗ Không đồng ý"]].forEach(([k, chu]) => s.appendChild(new Option(chu, k)));
-      s.value = d.kho_xn;
-      const gc = el("input", "gc"); gc.placeholder = "Ghi chú / lý do không đồng ý"; gc.maxLength = 500; gc.value = d.kho_ghi_chu || "";
-      s.onchange = () => { if (s.value === "dong_y" && d.kho_xn === "khong" && gc.value === d.kho_ghi_chu) gc.value = ""; };
-      c.append(s, gc);
+    if (T.kho && mo) {
+      // Kho: xác nhận cách nhà xe xử lý, HOẶC tự chốt cách xử lý (kho bù cho quán…) → mã xong luôn, nhà xe chỉ xem
+      const s = el("select", "xn"), khoChot = d.xl_ben === "kho"; s.setAttribute("aria-label", "Kho xác nhận / tự chốt");
+      s.appendChild(new Option(khoChot ? "↺ Bỏ chốt — trả về nhà xe xử lý" : "— Chưa xác nhận —", ""));
+      if (d.xu_ly && !khoChot) {
+        const g1 = el("optgroup"); g1.label = "Xác nhận cách nhà xe xử lý";
+        g1.append(new Option(d.xu_ly === "du_hang" ? "✓ Đồng ý (đã giao đủ)" : "✓ Đã nhận bù / đồng ý", "dong_y"), new Option("✗ Không đồng ý", "khong"));
+        s.appendChild(g1);
+      }
+      const g2 = el("optgroup"); g2.label = "🏭 Kho tự chốt (xong luôn, nhà xe chỉ xem)";
+      Object.entries(XL_KHO).forEach(([k, chu]) => g2.appendChild(new Option(k === "kho_bu" ? chu : "Kho chốt: " + chu, "kho:" + k)));
+      s.appendChild(g2);
+      s.value = khoChot ? "kho:" + d.xu_ly : d.kho_xn;
+      const n = oSo(), gc = el("input", "gc");
+      gc.placeholder = "Ghi chú kho (lý do không đồng ý, ngày bù…)"; gc.maxLength = 500; gc.value = d.kho_ghi_chu || "";
+      oSoXl(d, s, n);
+      s.addEventListener("change", () => { if (s.value === "dong_y" && d.kho_xn === "khong" && gc.value === d.kho_ghi_chu) gc.value = ""; });
+      const h = el("div", "hang-xl"); h.append(s, n);
+      c.append(h, gc);
     } else {
       c.appendChild(el("span", null, chuXn(d)));
       if (d.kho_luc && d.kho_xn) c.appendChild(el("small", "mo", gio(d.kho_luc)));
@@ -345,7 +404,7 @@
   async function guiXuLy() {
     const ds = loDong("xl").map(({ r, s }) => {
       const n = r.querySelector(".so-xl"), v = n.value === "" ? null : Number(n.value);
-      return { id: Number(r.dataset.id), xu_ly: s.value, sl_xu_ly: s.value === "bu_hang" || s.value === "tra_hang" ? v : null,
+      return { id: Number(r.dataset.id), xu_ly: s.value, sl_xu_ly: coSo(s.value) ? v : null,
         tien: s.value === "boi_thuong" ? v : null, ghi_chu: r.querySelector(".th-nvc .gc").value.trim() };
     });
     if (ds.some((x) => !x.xu_ly)) { toast("Chọn cách xử lý cho TẤT CẢ các mã rồi mới gửi kho", 4500); return; }
@@ -356,8 +415,14 @@
     await moVu(T.ct.vu.id); taiVu();
   }
   async function luuXn() {
-    const ds = loDong("xn").map(({ r, s }) => ({ id: Number(r.dataset.id), kho_xn: s.value, ghi_chu: r.querySelector(".th-kho .gc").value.trim() }));
+    const ds = loDong("xn").map(({ r, s }) => {
+      const id = Number(r.dataset.id), ghi_chu = r.querySelector(".th-kho .gc").value.trim();
+      if (!s.value.startsWith("kho:")) return { id, kho_xn: s.value, ghi_chu };
+      const k = s.value.slice(4), n = r.querySelector(".th-kho .so-xl"), v = n.value === "" ? null : Number(n.value);
+      return { id, xu_ly: k, sl_xu_ly: coSo(k) ? v : null, tien: k === "boi_thuong" ? v : null, ghi_chu };
+    });
     if (ds.some((x) => x.kho_xn === "khong" && !x.ghi_chu)) { toast("Ghi lý do cho mã không đồng ý (nhà xe cần biết để sửa)", 4500); return; }
+    if (ds.some((x) => x.xu_ly === "boi_thuong" && !(x.tien > 0))) { toast("Nhập số tiền bồi thường cho mã kho chốt bồi thường", 4500); return; }
     const { data, error } = await sb.rpc("nvc_thieu_kho_xn", { p_vu: T.ct.vu.id, p: { dong: ds } });
     if (error) { toast(error.message, 6000); return; }
     toast(data === "dong" ? "✓ Đã xác nhận đủ — vụ đã đóng" : data === "cho_nvc" ? "💾 Đã lưu — chờ nhà xe sửa mã không đồng ý" : "💾 Đã lưu xác nhận");
@@ -378,28 +443,36 @@
 
   // ── ẢNH: nén trên máy → tải lên Storage (thư mục <nvc>/<id vụ>/) → ghi vào vụ ──
   function nutChonAnh(chu, xong) {
-    const lb = el("label", "th-them-anh"), inp = el("input");
+    const lb = el("label", "th-them-anh"), inp = el("input"), o = el("span");
     inp.type = "file"; inp.accept = "image/*,application/pdf"; inp.multiple = true;
     inp.onchange = () => { const fs = [...inp.files]; inp.value = ""; if (fs.length) xong(fs); };
-    lb.append(el("span", null, chu), inp);
+    o.append(chu, el("small", null, "hoặc Ctrl+V để dán ảnh"));
+    lb.append(o, inp);
     return lb;
   }
+  // Nén ngay trên máy: cạnh dài ≤ 1280px, WebP 0,6 (nhỏ hơn JPEG ~30%, chữ biên bản vẫn đọc được);
+  // trình duyệt không xuất được WebP (Safari cũ) → JPEG 0,6. Không nhỏ hơn bản gốc thì giữ gốc.
   async function nenAnh(f) {
-    if (!/^image\//.test(f.type) || f.type === "image/gif") return f;
+    if (f.daNen || !/^image\//.test(f.type) || f.type === "image/gif") return f;
     try {
       const bmp = await createImageBitmap(f), k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
       const c = el("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
       c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-      const b = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.6));
-      return b && b.size < f.size ? b : f;
+      const xuat = (kieu) => new Promise((ok) => c.toBlob(ok, kieu, 0.6));
+      let b = await xuat("image/webp");
+      if (!b || b.type !== "image/webp") b = await xuat("image/jpeg");
+      if (!b || b.size >= f.size) return Object.assign(f, { daNen: true });
+      const ten = (f.name || "anh").replace(/\.\w+$/, "") + (b.type === "image/webp" ? ".webp" : ".jpg");
+      return Object.assign(new File([b], ten, { type: b.type }), { daNen: true });
     } catch (e) { return f; }
   }
+  const DUOI = { "application/pdf": "pdf", "image/png": "png", "image/webp": "webp" };
   async function dangAnh(vu, fs) {
     const ds = [];
     for (const [i, f] of fs.entries()) {
       toast(`⏳ Đang tải ảnh ${i + 1}/${fs.length}…`, 60000);
-      const b = await nenAnh(f), pdf = b.type === "application/pdf";
-      const p = `${vu.nvc}/${vu.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${pdf ? "pdf" : b.type === "image/png" ? "png" : "jpg"}`;
+      const b = await nenAnh(f);
+      const p = `${vu.nvc}/${vu.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${DUOI[b.type] || "jpg"}`;
       const { error } = await sb.storage.from(KHO_ANH).upload(p, b, { contentType: b.type || "image/jpeg", upsert: false });
       if (error) throw new Error(`${f.name}: ${error.message}`);
       ds.push(p);
@@ -412,6 +485,42 @@
     try { await dangAnh(vu, fs); } catch (e) { toast("Lỗi tải ảnh: " + (e.message || e), 7000); }
     await moVu(vu.id); taiVu();
   }
+  // Bấm ảnh → xem to (dialog chồng lên vụ / form; ←/→ chuyển ảnh, Esc hoặc bấm nền để đóng)
+  const XEM = { d: el("dialog", "xem-anh"), ds: [], i: 0 };
+  document.body.appendChild(XEM.d);
+  XEM.d.onclick = (e) => { if (e.target === XEM.d) XEM.d.close(); };
+  XEM.d.onkeydown = (e) => {
+    if (XEM.ds.length < 2 || !/^Arrow(Left|Right)$/.test(e.key)) return;
+    XEM.i = (XEM.i + (e.key === "ArrowRight" ? 1 : -1) + XEM.ds.length) % XEM.ds.length; veXem();
+  };
+  function xemAnh(ds, i) { XEM.ds = ds; XEM.i = Math.max(0, i); veXem(); if (!XEM.d.open) XEM.d.showModal(); }
+  function veXem() {
+    const d = XEM.d, u = XEM.ds[XEM.i], im = el("img"), cap = el("div", "xa-cap");
+    d.innerHTML = ""; im.src = u.src; im.alt = u.chu;
+    const goc = el("a", "nut", "↗ Mở gốc"); goc.href = u.src; goc.target = "_blank"; goc.rel = "noopener";
+    const x = el("button", "nut", "✕"); x.type = "button"; x.setAttribute("aria-label", "Đóng"); x.onclick = () => d.close();
+    cap.append(el("span", null, `${XEM.ds.length > 1 ? `${XEM.i + 1}/${XEM.ds.length} · ` : ""}${u.chu}`), goc, x);
+    d.append(im, cap);
+    if (XEM.ds.length > 1) {
+      [["‹", -1, "xa-truoc"], ["›", 1, "xa-sau"]].forEach(([chu, buoc, lop]) => {
+        const b = el("button", "xa-nut " + lop, chu); b.type = "button"; b.setAttribute("aria-label", buoc < 0 ? "Ảnh trước" : "Ảnh sau");
+        b.onclick = () => { XEM.i = (XEM.i + buoc + XEM.ds.length) % XEM.ds.length; veXem(); };
+        d.appendChild(b);
+      });
+    }
+  }
+  // Ctrl+V: dán ảnh chụp màn hình / ảnh copy vào form báo thiếu hoặc vụ đang mở (không dán khi đang xem ảnh to)
+  document.addEventListener("paste", (e) => {
+    const fs = [...((e.clipboardData && e.clipboardData.files) || [])].filter((f) => /^image\//.test(f.type) || f.type === "application/pdf");
+    if (!fs.length || XEM.d.open) return;
+    if ($("d-th-tao").open) { e.preventDefault(); themAnhMoi(fs); return; }
+    if (!$("d-th").open || !T.ct || !dangMo(T.ct.vu)) return;
+    e.preventDefault();
+    const con = ANH_TOI_DA - T.ct.anh.filter((a) => a.ben === (T.kho ? "kho" : "nvc")).length;
+    if (con <= 0) { toast(`Đủ ${ANH_TOI_DA} ảnh của bên mình — gỡ bớt ảnh cũ rồi dán lại`, 4500); return; }
+    if (fs.length > con) toast(`Mỗi bên tối đa ${ANH_TOI_DA} ảnh — chỉ lấy ${con} ảnh đầu`, 4500);
+    themAnh(T.ct.vu, fs.slice(0, con));
+  });
   async function goAnh(a) {
     if (!confirm("Gỡ ảnh này khỏi vụ?")) return;
     const { data: dd, error } = await sb.rpc("nvc_thieu_anh_xoa", { p_id: a.id });
@@ -571,23 +680,31 @@
       });
     }, 300);
   }
+  // Ảnh trong form: nén NGAY khi chọn / dán → ô ảnh hiện dung lượng thật sẽ tải lên
+  async function themAnhMoi(fs) {
+    const con = T.anhCon - T.anhMoi.length;
+    if (con <= 0) { toast(`Đủ ${ANH_TOI_DA} ảnh của bên mình`, 4000); return; }
+    if (fs.length > con) toast(`Mỗi bên tối đa ${ANH_TOI_DA} ảnh — chỉ lấy ${con} ảnh đầu`, 4500);
+    T.anhMoi.push(...(await Promise.all(fs.slice(0, con).map(nenAnh))));
+    veAnhMoi();
+  }
   function veAnhMoi() {
     const g = $("tht-anh"); g.innerHTML = "";
+    const xem = [];
     T.anhMoi.forEach((f, i) => {
       const fi = el("figure");
-      if (/^image\//.test(f.type)) { const im = el("img"); im.src = URL.createObjectURL(f); im.alt = f.name; fi.appendChild(im); }
-      else fi.appendChild(el("span", "pdf", "📄 " + f.name));
+      if (/^image\//.test(f.type)) {
+        const im = el("img"), src = URL.createObjectURL(f), k = xem.length;
+        im.src = src; im.alt = f.name; im.onclick = () => xemAnh(xem, k); fi.appendChild(im);
+        xem.push({ src, chu: `${f.name} · ${Math.round(f.size / 1024)}KB` });
+      } else fi.appendChild(el("span", "pdf", "📄 " + f.name));
       const cap = el("figcaption", null, `${Math.round(f.size / 1024)}KB`), b = el("button", "nut-ph", "✕");
       b.type = "button"; b.title = "Bỏ ảnh"; b.onclick = () => { T.anhMoi.splice(i, 1); veAnhMoi(); };
       cap.appendChild(b); fi.appendChild(cap); g.appendChild(fi);
     });
     const con = T.anhCon - T.anhMoi.length;
-    if (con > 0) {
-      g.appendChild(nutChonAnh(`➕ Chọn ảnh / chụp (còn ${con})`, (fs) => {
-        if (fs.length > con) toast(`Mỗi bên tối đa ${ANH_TOI_DA} ảnh — chỉ lấy ${con} ảnh đầu`, 4500);
-        T.anhMoi.push(...fs.slice(0, con)); veAnhMoi();
-      }));
-    } else g.appendChild(el("p", "trong-nho", `Đủ ${ANH_TOI_DA} ảnh của bên mình — gỡ bớt ảnh cũ trong vụ nếu cần thay.`));
+    if (con > 0) g.appendChild(nutChonAnh(`➕ Chọn ảnh / chụp (còn ${con})`, themAnhMoi));
+    else g.appendChild(el("p", "trong-nho", `Đủ ${ANH_TOI_DA} ảnh của bên mình — gỡ bớt ảnh cũ trong vụ nếu cần thay.`));
   }
   $("f-th").onsubmit = async (e) => {
     e.preventDefault();

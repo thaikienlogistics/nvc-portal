@@ -82,7 +82,8 @@ button{cursor:pointer}
 .dn-meo p{margin:4px 0 0}
 .login-box.lac{animation:dn-lac .42s}
 @keyframes dn-lac{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
-@media (prefers-reduced-motion:reduce){.login *,.login{animation:none!important;transition:none!important}.dn-xe{left:12%}}
+/* Nhiều máy văn phòng tắt "hiệu ứng Windows" (→ prefers-reduced-motion) chỉ để máy nhanh: vẫn cho xe chạy, chỉ dừng mảng màu trôi */
+@media (prefers-reduced-motion:reduce){.dn-dom{animation:none}}
 .o{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:.85rem;color:var(--muted)}
 .o input,.o select,.o textarea{padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:1rem}
 .nut{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border-radius:10px;
@@ -263,14 +264,33 @@ dialog.hop.rong{width:min(1000px,calc(100% - 24px))}
 #f-th h4{margin-top:14px} #f-th h4 small{color:var(--muted);font-weight:400}
 .th-anh{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
 .th-anh figure{margin:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg)}
-.th-anh img{display:block;width:100%;height:96px;object-fit:cover}
+.th-anh img{display:block;width:100%;height:96px;object-fit:cover;cursor:zoom-in}
 .th-anh .pdf{display:grid;place-items:center;height:96px;font-size:.85rem;padding:4px;text-align:center;overflow-wrap:anywhere}
 .th-anh figcaption{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:3px 6px;font-size:.72rem;color:var(--muted)}
 .th-anh figcaption .nut-ph{min-height:22px;padding:0 7px}
 .th-them-anh{display:grid;place-items:center;min-height:120px;border:2px dashed var(--border);border-radius:10px;color:var(--accent);
   font-weight:600;font-size:.85rem;cursor:pointer;text-align:center;padding:6px}
 .th-them-anh input{display:none}
+.th-them-anh small{display:block;margin-top:4px;color:var(--muted);font-weight:500;font-size:.72rem}
 .th-bang{border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.th-loat{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px;padding:8px 10px;border:1px dashed var(--border);
+  border-radius:10px;background:var(--bg)}
+.th-loat label{display:flex;gap:6px;align-items:center;font-weight:600;font-size:.88rem;cursor:pointer}
+.th-loat select{flex:1;min-width:200px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text)}
+.th-loat input,.chon-ma input{width:17px;height:17px;accent-color:var(--accent)}
+.chon-ma{display:flex;gap:7px;align-items:flex-start;cursor:pointer}
+.chon-ma input{margin-top:2px;flex:none}
+dialog.xem-anh{width:100vw;height:100vh;max-width:100vw;max-height:100vh;margin:0;padding:0;border:0;background:transparent}
+dialog.xem-anh[open]{display:grid;place-items:center}
+dialog.xem-anh::backdrop{background:rgba(5,10,20,.9)}
+dialog.xem-anh img{max-width:94vw;max-height:84vh;object-fit:contain;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.5);background:#fff}
+.xa-cap{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;max-width:94vw;
+  background:rgba(15,23,42,.85);color:#fff;padding:6px 6px 6px 14px;border-radius:999px;font-size:.85rem}
+.xa-cap span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xa-cap .nut{min-height:32px;padding:0 12px;flex:none;color:var(--text);text-decoration:none;display:inline-flex;align-items:center}
+.xa-nut{position:fixed;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;border:0;cursor:pointer;
+  background:rgba(255,255,255,.16);color:#fff;font-size:1.8rem;line-height:1}
+.xa-nut:hover{background:rgba(255,255,255,.3)} .xa-truoc{left:12px} .xa-sau{right:12px}
 .th-dong{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.1fr);gap:6px 14px;padding:9px 12px 9px 10px;
   border-top:1px solid var(--border);border-left:4px solid transparent;font-size:.88rem}
 .th-dong:first-child{border-top:0}
@@ -510,9 +530,9 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261202-14"></script>
-<script src="excel.js?v=20261202-14"></script>
-<script src="app.js?v=20261202-14"></script>
-<script src="thieu.js?v=20261202-14"></script>
+<script src="config.js?v=20261202-15"></script>
+<script src="excel.js?v=20261202-15"></script>
+<script src="app.js?v=20261202-15"></script>
+<script src="thieu.js?v=20261202-15"></script>
 </body>
 </html>
