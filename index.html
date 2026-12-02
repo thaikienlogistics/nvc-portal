@@ -185,6 +185,72 @@ dialog.hop h3{margin:0 0 4px;font-size:1.05rem}
 .the-them{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 12px;background:var(--surface);
   border:1px solid var(--border);border-left:4px solid var(--new);border-radius:10px;font-size:.88rem}
 .the-them.da_keo{border-left-color:var(--ok)} .the-them.bo_qua{border-left-color:var(--muted);opacity:.75}
+/* ⚠ thiếu hàng */
+.ds-th{border-top:1px solid var(--border);border-radius:12px}
+.dong-th{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.4fr) 92px;gap:4px 12px;
+  align-items:center;padding:9px 14px 9px 11px;border-top:1px solid var(--border);border-left:4px solid transparent;cursor:pointer;font-size:.88rem}
+.dong-th:first-child{border-top:0}
+.dong-th:hover{background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
+.dong-th:focus-visible{outline:2px solid var(--accent-2);outline-offset:-2px}
+.dong-th.st-cho_nvc{border-left-color:var(--new)} .dong-th.st-cho_kho{border-left-color:#e0a030} .dong-th.st-huy{opacity:.7}
+.dong-th .c1{display:flex;flex-direction:column;min-width:0} .dong-th .nx{font-size:.8rem;color:var(--muted)}
+.dong-th .c2,.dong-th .c3,.dong-th .c5{color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dong-th .c5{text-align:right;font-size:.8rem}
+.loi-nho{color:var(--warn);font-size:.78rem}
+.mo{color:var(--muted);font-size:.78rem}
+dialog.hop.rong{width:min(1000px,calc(100% - 24px))}
+.th-phu{margin:6px 0 4px;color:var(--muted);font-size:.86rem}
+.th-sec{margin-top:14px}
+.th-sec h4,#f-th h4{margin:0 0 8px;font-size:.95rem}
+#f-th h4{margin-top:14px} #f-th h4 small{color:var(--muted);font-weight:400}
+.th-anh{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.th-anh figure{margin:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg)}
+.th-anh img{display:block;width:100%;height:96px;object-fit:cover}
+.th-anh .pdf{display:grid;place-items:center;height:96px;font-size:.85rem;padding:4px;text-align:center;overflow-wrap:anywhere}
+.th-anh figcaption{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:3px 6px;font-size:.72rem;color:var(--muted)}
+.th-anh figcaption .nut-ph{min-height:22px;padding:0 7px}
+.th-them-anh{display:grid;place-items:center;min-height:120px;border:2px dashed var(--border);border-radius:10px;color:var(--accent);
+  font-weight:600;font-size:.85rem;cursor:pointer;text-align:center;padding:6px}
+.th-them-anh input{display:none}
+.th-bang{border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.th-dong{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.1fr);gap:6px 14px;padding:9px 12px 9px 10px;
+  border-top:1px solid var(--border);border-left:4px solid transparent;font-size:.88rem}
+.th-dong:first-child{border-top:0}
+.th-dau{background:var(--bg);font-size:.74rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.02em}
+.th-dong.xl-moi{border-left-color:var(--new)} .th-dong.xl-cho{border-left-color:#e0a030}
+.th-dong.xl-ok{border-left-color:var(--ok)} .th-dong.xl-khong{border-left-color:var(--warn)}
+.th-ma,.th-nvc,.th-kho{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+.th-ma span{color:var(--muted);font-size:.82rem}
+.th-dong .nhan{display:none;color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase}
+.th-dong select,.th-dong input{padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font-size:.88rem;min-width:0}
+.hang-xl{display:flex;gap:6px} .hang-xl select{flex:1} .hang-xl input{width:110px}
+.th-ls{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto;padding-right:2px}
+.th-ls-muc{background:var(--bg);border-radius:10px;padding:6px 10px;font-size:.85rem;border-left:3px solid var(--accent)}
+.th-ls-muc.nvc{border-left-color:#e0a030}
+.th-ls-muc .dau{display:flex;gap:8px;align-items:baseline;font-size:.78rem;color:var(--muted)} .th-ls-muc .dau b{color:var(--text)}
+.th-nhan{display:flex;gap:8px;margin-top:8px}
+.th-nhan input{flex:1;min-width:0;padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.nut-hang{flex-wrap:wrap}
+.trong-nho{color:var(--muted);font-size:.85rem;margin:0}
+.form-th{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 12px;margin-top:10px}
+.form-th .rong2{grid-column:1/-1}
+.th-sua{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1.3fr) 84px 72px 34px;gap:6px;margin-bottom:6px;align-items:center}
+.th-sua input{padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font-size:.9rem;min-width:0}
+.th-sua input:disabled{opacity:.6}
+.th-sua-dau{font-size:.74rem;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:4px}
+.th-them-dong{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-top:4px}
+.th-them-dong details{flex:1;min-width:240px} .th-them-dong summary{cursor:pointer;padding:9px 0;color:var(--accent);font-weight:600;font-size:.9rem}
+.th-them-dong textarea{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface);margin:4px 0 6px}
+@media screen and (max-width:820px){
+  .dong-th{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
+  .dong-th .c2,.dong-th .c3{grid-column:1/-1} .dong-th .c4{grid-column:1/-1;grid-row:4} .dong-th .c5{grid-column:2;grid-row:1}
+  .th-dong{grid-template-columns:1fr} .th-dau{display:none} .th-dong .nhan{display:block}
+  .th-sua{grid-template-columns:1fr 1fr 34px;grid-template-areas:"mb q x" "h h h" "sl dvt dvt";padding:8px;
+    border:1px solid var(--border);border-radius:10px}
+  .th-sua .t-mb{grid-area:mb} .th-sua .t-q{grid-area:q} .th-sua .t-h{grid-area:h} .th-sua .t-sl{grid-area:sl}
+  .th-sua .t-dvt{grid-area:dvt} .th-sua .nut-ph{grid-area:x} .th-sua-dau{display:none}
+  dialog.hop.rong{width:calc(100% - 12px);max-height:calc(100vh - 12px);padding:12px}
+}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:10px 16px;border-radius:10px;
   font-size:.9rem;z-index:50;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .cho{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
@@ -218,6 +284,7 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
     <nav class="tab">
       <button data-tab="don" class="on">📦 Đơn của nhà xe</button>
       <button data-tab="them">➕ Báo đơn thiếu <span class="so hidden" id="so-them"></span></button>
+      <button data-tab="thieu">⚠ Thiếu hàng <span class="so hidden" id="so-thieu"></span></button>
     </nav>
     <div id="tab-don">
       <div class="tk" id="tk"></div>
@@ -268,6 +335,15 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
       </form>
       <div class="ds-them" id="ds-them"></div>
     </div>
+    <div id="tab-thieu" class="hidden">
+      <div class="tk" id="th-tk"></div>
+      <div class="loc">
+        <label class="o hidden" id="th-o-nvc">Nhà xe<select id="th-nvc"><option value="">Tất cả nhà xe</option></select></label>
+        <label class="o tim">Tìm (mã vụ, phiếu chốt, mã bill…)<input id="th-q" autocomplete="off" placeholder="Gõ mã vụ, mã phiếu chốt, mã bill…"></label>
+        <button class="nut chinh hidden" id="th-tao" type="button">➕ Báo thiếu hàng</button>
+      </div>
+      <div class="bang ds-th" id="th-ds"></div>
+    </div>
   </main>
   <footer>Kho đẩy đơn lên đây mỗi khi cập nhật — đơn 🆕 mới / ✏️ thay đổi / ❌ huỷ hiện tới khi bạn bấm ✓ Ghi nhận.</footer>
 </section>
@@ -287,6 +363,32 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
     <button type="button" class="nut hidden" id="ct-bo">↩ Bỏ ghi nhận</button>
   </div>
 </dialog>
+<dialog id="d-th" class="hop rong"><div id="th-ct"></div></dialog>
+<dialog id="d-th-tao" class="hop rong">
+  <form id="f-th">
+    <div class="ct-dau"><h3 id="tht-tieu">➕ Báo thiếu hàng cho nhà xe</h3><button type="button" class="nut" id="tht-x" aria-label="Đóng">✕</button></div>
+    <div class="form-th">
+      <label class="o">Nhà xe *<select id="tht-nvc"></select></label>
+      <label class="o">Mã phiếu chốt giao xe<input id="tht-chot" maxlength="80" autocomplete="off" placeholder="vd PC-021226-01"></label>
+      <label class="o">Ngày giao xe<input id="tht-ngay" type="date"></label>
+      <label class="o rong2">Ghi chú<input id="tht-gc" maxlength="1000" autocomplete="off" placeholder="Vd: quán báo thiếu 2 thùng khi nhận hàng…"></label>
+    </div>
+    <h4>📦 Các mã thiếu</h4>
+    <div class="th-sua th-sua-dau"><span>Mã bill</span><span>Quán</span><span>Mặt hàng / mã hàng</span><span>SL thiếu</span><span>ĐVT</span><span></span></div>
+    <div id="tht-ds"></div>
+    <div class="th-them-dong">
+      <button type="button" class="nut" id="tht-them">➕ Thêm mã</button>
+      <details><summary>📋 Dán nhiều dòng từ Excel</summary>
+        <textarea id="tht-dan" rows="4" placeholder="Copy các cột từ Excel rồi dán — mỗi dòng: Mã bill ⇥ Mặt hàng ⇥ SL ⇥ ĐVT"></textarea>
+        <button type="button" class="nut" id="tht-dan-nut">Thêm các dòng này</button></details>
+    </div>
+    <h4>📷 Ảnh chứng từ <small>(nhiều ảnh, tự nén nhỏ trước khi tải lên)</small></h4>
+    <div class="th-anh" id="tht-anh"></div>
+    <p class="loi" id="tht-loi"></p>
+    <div class="nut-hang"><button type="button" class="nut" id="tht-huy">Đóng</button><button class="nut chinh" id="tht-gui">📨 Gửi vụ cho nhà xe</button></div>
+  </form>
+</dialog>
+<datalist id="th-ds-don"></datalist>
 <datalist id="ds-quan"></datalist>
 <datalist id="ds-dc"></datalist>
 <dialog id="d-ph" class="hop">
@@ -302,8 +404,9 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261202-8"></script>
-<script src="excel.js?v=20261202-8"></script>
-<script src="app.js?v=20261202-8"></script>
+<script src="config.js?v=20261202-10"></script>
+<script src="excel.js?v=20261202-10"></script>
+<script src="app.js?v=20261202-10"></script>
+<script src="thieu.js?v=20261202-10"></script>
 </body>
 </html>

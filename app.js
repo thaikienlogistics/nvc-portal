@@ -23,6 +23,7 @@
   function el(tag, cls, chu) { const e = document.createElement(tag); if (cls) e.className = cls; if (chu != null) e.textContent = chu; return e; }
   let henToast = null;
   function toast(m, ms = 3500) { const t = $("toast"); t.textContent = m; t.classList.remove("hidden"); clearTimeout(henToast); henToast = setTimeout(() => t.classList.add("hidden"), ms); }
+  window.NVC = { sb, $, el, toast, gio, vn, so, khongDau, saoChep };   // dùng chung cho thieu.js
 
   // ── ĐĂNG NHẬP (máy nhớ phiên — mở lại là vào luôn) ──
   function hienDn(loi = "") {
@@ -43,10 +44,25 @@
     $("dn-p").value = "";
     vaoApp();
   };
-  $("b-thoat").onclick = async () => { clearInterval(S.hen); await sb.auth.signOut(); S.rows.clear(); hienDn(); };
+  $("b-thoat").onclick = async () => { clearInterval(S.hen); await sb.auth.signOut(); location.reload(); };
+
+  // 🏭 Tài khoản KHO (nhân viên kho): chỉ tab ⚠ Thiếu hàng — báo / xác nhận thiếu hàng của MỌI nhà xe
+  function vaoKho(kho) {
+    S.tk = kho; S.kho = true;
+    document.title = "Kho — thiếu hàng nhà xe";
+    $("h-ten").textContent = "🏭 Kho — thiếu hàng nhà xe"; $("h-cap-nhat").textContent = kho.ho_ten;
+    document.querySelectorAll('.tab button:not([data-tab="thieu"])').forEach((b) => b.classList.add("hidden"));
+    $("man-dn").classList.add("hidden"); $("man-chinh").classList.remove("hidden");
+    datHdr(); moTab("thieu", false);
+    window.thieuVao(true);
+  }
 
   async function vaoApp() {
     const { data: tk, error } = await sb.from("nvc_tai_khoan").select("username,nvc,ho_ten,active").maybeSingle();
+    if (!error && !tk) {
+      const { data: kho } = await sb.rpc("nvc_kho_toi");
+      if (kho) { vaoKho(kho); return; }
+    }
     if (error || !tk || !tk.active) {
       await sb.auth.signOut();
       hienDn(error ? `Lỗi: ${error.message}` : "Tài khoản này không phải tài khoản nhà xe hoặc đã bị khoá — liên hệ kho.");
@@ -65,11 +81,13 @@
     await taiDu(true);
     taiThem();
     taiPhanHoi();
+    window.thieuVao(false);
     clearInterval(S.hen);
     // Tự làm mới 3 phút / lần khi đang mở: chỉ lấy phần đổi; phản hồi chỉ tải lại khi còn phản hồi chờ kho trả lời (ít truyền tải)
     S.hen = setInterval(() => {
       if (document.visibilityState !== "visible") return;
       taiDu(false);
+      window.thieuTai();
       if ([...S.ph.values()].some((ds) => ds.some((x) => x.trang_thai === "moi"))) taiPhanHoi();
     }, 3 * 60 * 1000);
   }
@@ -126,7 +144,7 @@
       if (dau) { S.dangTai = false; ve(); }
     }
   }
-  $("b-tai-lai").onclick = () => taiDu(false);
+  $("b-tai-lai").onclick = () => (S.kho ? window.thieuTai() : (taiDu(false), window.thieuTai()));
 
   // ── TRẠNG THÁI · LỌC ──
   const ttCua = (r) => (r.huy ? (r.can_xem ? "huy" : "huy_da") : r.xn_ban == null ? "moi" : r.xn_ban < r.ban ? "doi" : "da");
@@ -506,14 +524,13 @@
   };
 
   // ── ➕ BÁO ĐƠN THIẾU ──
-  document.querySelectorAll(".tab button").forEach((b) => {
-    b.onclick = () => {
-      document.querySelectorAll(".tab button").forEach((x) => x.classList.toggle("on", x === b));
-      $("tab-don").classList.toggle("hidden", b.dataset.tab !== "don");
-      $("tab-them").classList.toggle("hidden", b.dataset.tab !== "them");
-      if (b.dataset.tab === "them") taiThem();
-    };
-  });
+  function moTab(t, tai = true) {
+    document.querySelectorAll(".tab button").forEach((x) => x.classList.toggle("on", x.dataset.tab === t));
+    ["don", "them", "thieu"].forEach((k) => $("tab-" + k).classList.toggle("hidden", k !== t));
+    if (tai && t === "them") taiThem();
+    if (tai && t === "thieu") window.thieuTai();
+  }
+  document.querySelectorAll(".tab button").forEach((b) => { b.onclick = () => moTab(b.dataset.tab); });
   async function taiThem() {
     const { data, error } = await sb.from("nvc_don_them").select("id,du_lieu,nguoi,tao_luc,trang_thai,xu_ly_luc,ghi_chu_kho")
       .order("tao_luc", { ascending: false }).limit(200);
@@ -588,9 +605,10 @@
   };
 
   sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") $("man-chinh").classList.add("hidden"); });
-  (async () => {
+  // Đợi mọi script nạp xong (thieu.js sau app.js) — mạng tải tệp chậm mà Supabase trả lời nhanh thì vaoApp gọi thieuVao chưa có
+  document.addEventListener("DOMContentLoaded", async () => {
     if (!CFG.url || !CFG.anonKey) { hienDn("Trang chưa cài kết nối (config.js)"); return; }
     const { data } = await sb.auth.getSession();
     if (data.session) vaoApp(); else hienDn();
-  })();
+  });
 })();
