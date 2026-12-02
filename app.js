@@ -123,7 +123,7 @@
   async function vaoKho(kho) {
     S.tk = kho; S.kho = true;
     document.body.classList.add("la-kho");
-    document.querySelector('.tab button[data-tab="them"]').classList.add("hidden");
+    $("them-kho").classList.remove("hidden");             // kho: tab Báo đơn thiếu chỉ để duyệt / bỏ qua / xoá, không có form báo
     $("man-dn").classList.add("hidden"); $("man-chinh").classList.remove("hidden");
     const { data: ds } = await sb.from("nvc_hang").select("ma,ten,mau").order("ten");
     S.dsHang = ds || [];
@@ -150,6 +150,7 @@
     S.moc = ""; S.mocXn = ""; S.chon.clear(); S.ph.clear();
     await taiDu(true);
     taiPhanHoi();
+    taiThem();
   }
   // Tự làm mới 3 phút / lần khi đang mở: chỉ lấy phần đổi; phản hồi chỉ tải lại khi còn phản hồi chờ kho trả lời (ít truyền tải)
   function henLamMoi() {
@@ -158,6 +159,7 @@
       if (document.visibilityState !== "visible") return;
       taiDu(false);
       window.thieuTai();
+      if (!$("tab-them").classList.contains("hidden")) taiThem();      // chỉ tải lại khi đang mở tab — ít truyền tải
       if ([...S.ph.values()].some((ds) => ds.some((x) => x.trang_thai === "moi"))) taiPhanHoi();
     }, 3 * 60 * 1000);
   }
@@ -174,8 +176,9 @@
       return;
     }
     S.tk = tk;
-    const { data: h } = await sb.from("nvc_hang").select("ma,ten,mau").eq("ma", tk.nvc).maybeSingle();
+    const { data: h } = await sb.from("nvc_hang").select("ma,ten,mau,cai_dat").eq("ma", tk.nvc).maybeSingle();
     S.hang = h || { ma: tk.nvc, ten: tk.nvc, mau: "" };
+    datHinhThuc(S.hang.cai_dat);
     document.title = `${S.hang.ten} — Đơn giao`;
     $("h-ten").textContent = `🚚 ${S.hang.ten} — đơn kho giao`;
     $("man-dn").classList.add("hidden"); $("man-chinh").classList.remove("hidden");
@@ -631,40 +634,89 @@
     if (tai && t === "thieu") window.thieuTai();
   }
   document.querySelectorAll(".tab button").forEach((b) => { b.onclick = () => moTab(b.dataset.tab); });
+  // Hình thức / loại xe theo CÀI ĐẶT app của nhà xe này (app đẩy lên nvc_hang.cai_dat); chưa có thì dùng danh sách mặc định của app
+  const HT_MAC_DINH = ["KG", "M3", "Xe chuyến", "Thu hồi hàng", "BHX"];
+  const XE_MAC_DINH = ["Xe Van", "Xe 1T2", "Xe 1T4", "Xe 2 Tấn", "Xe 3 Tấn", "Xe 5 Tấn", "Xe 10 Tấn", "Xe 15 Tấn", "Khác"];
+  function datHinhThuc(cd) {
+    const ht = (cd && cd.ht && cd.ht.length ? cd.ht : HT_MAC_DINH), xe = (cd && cd.xe && cd.xe.length ? cd.xe : XE_MAC_DINH);
+    const s = $("t-ht"), l = $("t-lx");
+    s.innerHTML = ""; s.appendChild(new Option("— Chọn hình thức —", "")); ht.forEach((x) => s.appendChild(new Option(x, x)));
+    l.innerHTML = ""; l.appendChild(new Option("— Chọn loại xe —", "")); xe.forEach((x) => l.appendChild(new Option(x, x)));
+    s.onchange = () => { $("t-o-lx").classList.toggle("hidden", s.value !== "Xe chuyến"); if (s.value !== "Xe chuyến") l.value = ""; };
+  }
+  const TT_THEM = { moi: ["⏳ Chờ kho duyệt", "moi"], duyet: ["✓ Kho đã duyệt — chờ vào app", "doi"], da_keo: ["✓ Đã vào đơn", "da"],
+    bo_qua: ["Kho bỏ qua", "huy"] };
   async function taiThem() {
-    const { data, error } = await sb.from("nvc_don_them").select("id,du_lieu,nguoi,tao_luc,trang_thai,xu_ly_luc,ghi_chu_kho")
+    let q = sb.from("nvc_don_them").select("id,du_lieu,nguoi,tao_luc,trang_thai,xu_ly_luc,xu_ly_nguoi,ghi_chu_kho")
       .order("tao_luc", { ascending: false }).limit(200);
+    if (S.kho) {                         // kho: theo nhà xe đang chọn ở thanh trên + bộ lọc trạng thái
+      if (!S.hang || !S.hang.ma) return;
+      q = q.eq("nvc", S.hang.ma);
+      if ($("them-loc").value) q = q.eq("trang_thai", $("them-loc").value);
+    }
+    const { data, error } = await q;
     if (error) { toast("Lỗi tải đơn đã báo: " + error.message, 5000); return; }
     S.them = data || [];
     const moi = S.them.filter((x) => x.trang_thai === "moi").length;
     $("so-them").textContent = String(moi); $("so-them").classList.toggle("hidden", !moi);
+    $("so-them").title = S.kho ? `${moi} đơn nhà xe báo thiếu chờ kho duyệt` : `${moi} đơn chờ kho duyệt`;
+    if (S.kho) $("them-duyet-het").textContent = `✓ Duyệt tất cả đang chờ${moi ? ` (${moi})` : ""}`;
     const box = $("ds-them"); box.innerHTML = "";
-    if (!S.them.length) { box.appendChild(el("p", "trong", "Chưa báo đơn thiếu nào.")); return; }
-    S.them.forEach((x) => {
-      const d = x.du_lieu || {}, c = el("div", "the-them " + x.trang_thai);
-      const a = el("div");
-      a.appendChild(el("b", null, `${d.q || "(không tên)"}${d.mb ? " · " + d.mb : ""}`));
-      if (d.mbt && d.mbt !== d.mb) a.appendChild(el("small", "mb", `Mã báo: ${d.mbt}`));
-      a.appendChild(el("small", null, [d.dc, d.nx ? "giao xe " + vn(d.nx) : "", d.kg ? `${d.kg} kg` : "", d.m3 ? `${d.m3} m3` : "", d.xe, d.g]
-        .filter(Boolean).join(" · ")));
-      a.appendChild(el("small", null, `Báo lúc ${gio(x.tao_luc)} · ${x.nguoi}` + (x.ghi_chu_kho ? ` · Kho: ${x.ghi_chu_kho}` : "")));
-      c.appendChild(a);
-      const b = el("div");
-      b.appendChild(el("span", "the " + ({ moi: "moi", da_keo: "da", bo_qua: "huy" }[x.trang_thai]),
-        { moi: "⏳ Chờ kho xử lý", da_keo: "✓ Kho đã nhận", bo_qua: "Kho bỏ qua" }[x.trang_thai]));
-      if (x.trang_thai === "moi") {
-        const r = el("button", "nut", "Rút lại"); r.style.cssText = "min-height:30px;margin-left:6px;font-size:.8rem";
-        r.onclick = async () => {
-          if (!confirm("Rút lại đơn đã báo này?")) return;
-          const { error: er } = await sb.rpc("nvc_rut_bao", { p_id: x.id });
-          if (er) toast(er.message, 5000); else taiThem();
-        };
-        b.appendChild(r);
-      }
-      c.appendChild(b);
-      box.appendChild(c);
-    });
+    if (!S.them.length) { box.appendChild(el("p", "trong", S.kho ? `${S.hang.ten}: không có đơn báo thiếu nào ở mục này.` : "Chưa báo đơn thiếu nào.")); return; }
+    S.them.forEach((x) => box.appendChild(theThem(x)));
   }
+  function theThem(x) {
+    const d = x.du_lieu || {}, c = el("div", "the-them " + x.trang_thai), a = el("div");
+    const t = el("b", null, `${d.q || "(không tên)"}${d.mb ? " · " + d.mb : ""} `);
+    if (d.ht) t.appendChild(el("span", "ht", d.ht + (d.lx ? " · " + d.lx : "")));
+    a.appendChild(t);
+    if (d.mbt && d.mbt !== d.mb) a.appendChild(el("small", "mb", `Mã báo: ${d.mbt}`));
+    a.appendChild(el("small", null, [d.dc, d.nx ? "giao xe " + vn(d.nx) : "", d.kg ? `${d.kg} kg` : "", d.m3 ? `${d.m3} m3` : "", d.xe, d.g]
+      .filter(Boolean).join(" · ")));
+    a.appendChild(el("small", null, `Báo lúc ${gio(x.tao_luc)} · ${x.nguoi}`
+      + (x.xu_ly_luc && x.trang_thai !== "moi" ? ` · Kho xử lý ${gio(x.xu_ly_luc)}${x.xu_ly_nguoi ? " · " + x.xu_ly_nguoi : ""}` : "")
+      + (x.ghi_chu_kho ? ` · Kho: ${x.ghi_chu_kho}` : "")));
+    c.appendChild(a);
+    const b = el("div"), [chu, lop] = TT_THEM[x.trang_thai] || [x.trang_thai, ""];
+    b.appendChild(el("span", "the " + lop, chu));
+    const nh = el("div", "nut-them"), nut = (chu2, lop2, fn) => { const n = el("button", "nut " + lop2, chu2); n.type = "button"; n.onclick = fn; nh.appendChild(n); };
+    if (!S.kho && x.trang_thai === "moi") {
+      nut("Rút lại", "", async () => {
+        if (!confirm("Rút lại đơn đã báo này?")) return;
+        const { error: er } = await sb.rpc("nvc_rut_bao", { p_id: x.id });
+        if (er) toast(er.message, 5000); else taiThem();
+      });
+    }
+    if (S.kho) {
+      if (x.trang_thai === "moi") {
+        nut("✓ Duyệt", "xanh", () => xuLyThem([x.id], "duyet"));
+        nut("✗ Bỏ qua", "", () => { const ly = prompt("Lý do bỏ qua (nhà xe sẽ thấy):", ""); if (ly !== null) xuLyThem([x.id], "bo_qua", ly); });
+      }
+      if (x.trang_thai === "duyet" || x.trang_thai === "bo_qua") nut("↩ Đưa lại chờ", "", () => xuLyThem([x.id], "moi"));
+      nut("🗑 Xoá", "do", async () => {
+        const vao = x.trang_thai === "da_keo" ? "\n\nĐơn này ĐÃ VÀO APP — lần app bấm “Cập nhật lên web” sau sẽ hỏi có xoá trong app không." : "";
+        if (!confirm(`Xoá hẳn đơn báo thiếu ${d.mb || d.q || ""} trên web?${vao}`)) return;
+        const { error: er } = await sb.rpc("nvc_kho_xoa_bao_them", { p_ids: [x.id] });
+        if (er) toast(er.message, 5000); else { toast("🗑 Đã xoá đơn báo thiếu"); taiThem(); }
+      });
+    }
+    if (nh.childNodes.length) b.appendChild(nh);
+    c.appendChild(b);
+    return c;
+  }
+  async function xuLyThem(ids, tt, ghi = "") {
+    const { error } = await sb.rpc("nvc_kho_xu_ly_bao_them", { p_ids: ids, p_trang_thai: tt, p_nguoi: "", p_ghi_chu: ghi || "" });
+    if (error) { toast(error.message, 5000); return; }
+    toast({ duyet: `✓ Đã duyệt ${ids.length} đơn — mở app QuanLyChanhXe bấm 📥 để đưa vào đơn`, bo_qua: "Đã bỏ qua — nhà xe sẽ thấy lý do",
+      moi: "↩ Đã đưa lại chờ duyệt" }[tt] || "Đã lưu", 5000);
+    taiThem();
+  }
+  $("them-loc").onchange = () => taiThem();
+  $("them-duyet-het").onclick = () => {
+    const ids = S.them.filter((x) => x.trang_thai === "moi").map((x) => x.id);
+    if (!ids.length) { toast("Không có đơn nào đang chờ duyệt"); return; }
+    if (confirm(`Duyệt ${ids.length} đơn ${S.hang.ten} báo thiếu? App sẽ đưa các đơn này vào danh sách đơn.`)) xuLyThem(ids, "duyet");
+  };
   function maBao(n) {
     const d = new Date();
     return `${(S.hang.ma || "").replace(/[^a-z0-9]/gi, "").slice(0, 3).toUpperCase()}-${p2(d.getDate())}${p2(d.getMonth() + 1)}`
@@ -689,14 +741,17 @@
   $("f-them").onsubmit = async (e) => {
     e.preventDefault();
     const g = (id) => $(id).value.trim();
-    const p = { mb: g("t-mb"), q: g("t-q"), dc: g("t-dc"), nx: g("t-nx"), kg: Number(g("t-kg")) || 0, m3: Number(g("t-m3")) || 0, xe: g("t-xe"), g: g("t-g") };
+    const p = { mb: g("t-mb"), q: g("t-q"), dc: g("t-dc"), nx: g("t-nx"), kg: Number(g("t-kg")) || 0, m3: Number(g("t-m3")) || 0, xe: g("t-xe"), g: g("t-g"),
+      ht: g("t-ht"), lx: g("t-ht") === "Xe chuyến" ? g("t-lx") : "" };
     if (!p.q && !p.mb) { $("t-loi").textContent = "Nhập tên quán hoặc mã bill"; return; }
+    if (p.ht === "Xe chuyến" && !p.lx) { $("t-loi").textContent = "Chọn loại xe cho đơn xe chuyến"; return; }
     if (S.mbTu && p.mb === S.mbTu) p.tu_dong = true;
     $("t-nut").disabled = true; $("t-loi").textContent = "";
     const { data: idMoi, error } = await sb.rpc("nvc_bao_them", { p });
     $("t-nut").disabled = false;
     if (error) { $("t-loi").textContent = error.message; return; }
-    ["t-mb", "t-q", "t-dc", "t-kg", "t-m3", "t-xe", "t-g"].forEach((id) => { $(id).value = ""; });
+    ["t-mb", "t-q", "t-dc", "t-kg", "t-m3", "t-xe", "t-g", "t-ht", "t-lx"].forEach((id) => { $(id).value = ""; });
+    $("t-o-lx").classList.add("hidden");
     S.mbTu = "";
     await taiThem();
     const d = (S.them.find((t) => t.id === idMoi) || {}).du_lieu || {};

@@ -106,7 +106,12 @@ header #b-tb:not(.bat){background:#ffb300;border-color:#ffb300;color:#1d2633}
 #h-nvc{min-height:34px;max-width:46vw;padding:0 10px;border-radius:10px;border:1px solid rgba(255,255,255,.4);
   background:rgba(255,255,255,.16);color:#fff;font-weight:700}
 #h-nvc option{color:#1d2633;background:#fff}
-body.la-kho #b-ghi-nhan,body.la-kho #b-bo-ghi,body.la-kho #ct-ghi,body.la-kho #ct-bo,body.la-kho #ct-phan-hoi{display:none!important}
+body.la-kho #b-ghi-nhan,body.la-kho #b-bo-ghi,body.la-kho #ct-ghi,body.la-kho #ct-bo,body.la-kho #ct-phan-hoi,body.la-kho #f-them{display:none!important}
+.the-them.duyet{border-left-color:#e0a030}
+.the-them>div:first-child small{display:block;margin-top:2px}
+.the-them .nut-them{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center;margin-top:4px}
+.the-them .nut-them .nut{min-height:30px;padding:0 10px;font-size:.8rem}
+.the-them .ht{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--new-bg);color:var(--new);font-weight:600;font-size:.78rem}
 .tab{display:flex;gap:4px;margin:14px 0 10px;border-bottom:1px solid var(--border)}
 .tab button{border:0;background:none;padding:9px 14px;border-bottom:3px solid transparent;font-weight:600;color:var(--muted)}
 .tab button.on{color:var(--accent);border-bottom-color:var(--accent)}
@@ -489,12 +494,21 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
         <label class="o rong2">Địa chỉ<input id="t-dc" list="ds-dc" maxlength="300" autocomplete="off" placeholder="Chọn quán có sẵn sẽ tự điền"></label>
         <p class="goi-y">Đơn không có mã bill → bấm ⚡ Tự động để lấy mã theo nhà xe (vd <b id="t-mau-ma">AME-021226-001</b>). Kho xác nhận xong sẽ kéo đơn vào phần mềm.</p>
         <label class="o">Ngày giao xe<input id="t-nx" type="date"></label>
+        <label class="o">Hình thức<select id="t-ht"></select></label>
+        <label class="o hidden" id="t-o-lx">Loại xe<select id="t-lx"></select></label>
         <label class="o">KG<input id="t-kg" type="number" step="any" min="0" inputmode="decimal"></label>
         <label class="o">M3<input id="t-m3" type="number" step="any" min="0" inputmode="decimal"></label>
         <label class="o">Biển số / chuyến<input id="t-xe" maxlength="80" autocomplete="off"></label>
         <label class="o rong2">Ghi chú<textarea id="t-g" maxlength="500" placeholder="Vd: tài xế đã lấy hàng nhưng không thấy trong danh sách…"></textarea></label>
         <div class="rong2"><button class="nut chinh" id="t-nut">➕ Gửi báo đơn thiếu cho kho</button> <span class="loi" id="t-loi"></span></div>
       </form>
+      <div class="loc hidden" id="them-kho">
+        <label class="o">Xem<select id="them-loc"><option value="moi">⏳ Chờ kho duyệt</option><option value="duyet">✓ Đã duyệt — chờ app</option>
+          <option value="">Tất cả</option></select></label>
+        <button class="nut xanh" id="them-duyet-het" type="button">✓ Duyệt tất cả đang chờ</button>
+        <p class="goi-y" style="margin:0;flex:1 1 260px">Duyệt xong → app QuanLyChanhXe hiện nút <b>📥 Đơn báo thiếu đã duyệt</b>, bấm 1 lần là vào đơn
+          (gán sẵn nhà xe, hình thức, ngày giao xe).</p>
+      </div>
       <div class="ds-them" id="ds-them"></div>
     </div>
     <div id="tab-thieu" class="hidden">
@@ -592,9 +606,9 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261202-18"></script>
-<script src="excel.js?v=20261202-18"></script>
-<script src="app.js?v=20261202-18"></script>
-<script src="thieu.js?v=20261202-18"></script>
+<script src="config.js?v=20261202-19"></script>
+<script src="excel.js?v=20261202-19"></script>
+<script src="app.js?v=20261202-19"></script>
+<script src="thieu.js?v=20261202-19"></script>
 </body>
 </html>
