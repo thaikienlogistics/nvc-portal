@@ -8,7 +8,7 @@
     { auth: { persistSession: true, autoRefreshToken: true, storageKey: "nvc-portal-auth" } });
   const $ = (id) => document.getElementById(id);
   const MOC = "2026-11-26";
-  const COT = "id,ngay_xe,du_lieu,cu,ban,huy,cap_nhat,xn_ban,xn_nguoi,xn_luc,can_xem";
+  const COT = "id,ngay_xe,du_lieu,cu,ban,huy,cap_nhat,xn_ban,xn_nguoi,xn_luc,can_xem,len_web";
   const S = { tk: null, hang: null, rows: new Map(), tu: "", den: "", loc: "can", q: "", chon: new Set(), moc: "", mocXn: "",
     them: [], hen: null, ph: new Map(), ht: "", goiY: new Map() };
   const p2 = (n) => String(n).padStart(2, "0");
@@ -211,6 +211,8 @@
     const c1 = el("span", "c-tt"); c1.appendChild(el("span", "the " + tt.replace("_da", ""), NHAN[tt]));
     if (d.mb) c1.appendChild(el("small", "mb", d.mb));
     if (tt === "da" && r.xn_nguoi) c1.appendChild(el("small", null, `${r.xn_nguoi} · ${gio(r.xn_luc)}`));
+    if (r.len_web) c1.appendChild(el("small", null, `🕒 Lên web ${gio(r.len_web)}`
+      + (r.ban > 1 && r.cap_nhat ? ` · ${r.huy ? "huỷ" : "sửa"} ${gio(r.cap_nhat)}` : "")));
     row.appendChild(c1);
     const c2 = el("span", "c-ten ten"); c2.appendChild(el("b", null, d.q || "(không tên)"));
     c2.appendChild(el("small", null, [d.kh, d.dc, d.kv].filter(Boolean).join(" · ")));

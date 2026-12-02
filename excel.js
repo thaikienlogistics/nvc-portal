@@ -56,7 +56,9 @@
 
   async function xuat(dsDon, hang) {
     await taiThuVien();
-    const ds = dsDon.map((r) => ({ id: r.id, d: r.du_lieu || {} }));
+    const ds = dsDon.map((r) => ({ id: r.id, d: r.du_lieu || {}, lw: r.len_web }));
+    const gioVn = (s) => { if (!s) return ""; const d = new Date(s), p = (n) => String(n).padStart(2, "0");
+      return `${p(d.getHours())}:${p(d.getMinutes())} ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`; };
     if (!ds.length) throw new Error("Không có đơn nào để xuất");
     const wb = new window.ExcelJS.Workbook();
     wb.creator = "Kho — Đơn giao nhà xe";
@@ -72,7 +74,7 @@
       bs ? `  ★ ĐƠN BỔ SUNG L${bs}  │  CPG: ${soCpg} đơn  │  ThaiKien: ${ds.length - soCpg} đơn` : `  CPG: ${soCpg} đơn  │  ThaiKien: ${ds.length - soCpg} đơn`,
       bs ? bsMau : "E8EAF6", "546E7A", !!bs);
     hangTieuDe(ws0, ["Nguồn", "Mã Bill", "Mã KH", "Tên quán", "Địa chỉ", "Quận", "KG", "M3", "NVC gốc", "NVC đã gán", "Hình thức",
-      "Xe chuyến", "Loại xe", "Ngày giao xe", "Ngày giao quán", "Ghi chú 1", "Ghi chú 2", "Số ĐT", "File nguồn"], "1A237E");
+      "Xe chuyến", "Loại xe", "Ngày giao xe", "Ngày giao quán", "Ghi chú 1", "Ghi chú 2", "Số ĐT", "File nguồn", "Lên web lúc"], "1A237E");
     const tong = [...ds].sort((a, b) => (a.d.nx || "9999").localeCompare(b.d.nx || "9999") || (a.d.xc || "").localeCompare(b.d.xc || "")
       || (a.d.f || "").localeCompare(b.d.f || "") || (a.d.ts || "").localeCompare(b.d.ts || ""));
     const ng0 = mauNgay(tong);
@@ -82,7 +84,7 @@
       tkg += Number(d.kg) || 0; tm3 += Number(d.m3) || 0;
       const nen = lv ? (BS_BG[lv] || "FCE4EC") : cpg ? "F3E5F5" : ((i + 1) % 2 === 0 ? "F5F7FF" : "FFFFFF");
       [d.ng || "ThaiKien", d.mb, d.kh, d.q, d.dc, d.kv, Number(d.kg) || 0, Number(d.m3) || 0, d.goc, tenNvc, d.pp || "", d.xc || "", d.lx,
-        vn(d.nx), vn(d.nq), d.g1, d.g2, d.dt, d.f].forEach((v, j) => {
+        vn(d.nx), vn(d.nq), d.g1, d.g2, d.dt, d.f, gioVn(r.lw)].forEach((v, j) => {
         const c = row.getCell(j + 1), ci = j + 1;
         c.value = v ?? ""; c.border = VIEN; c.fill = NEN(nen);
         if (ci === 1) { c.alignment = { horizontal: "center" }; c.font = { bold: true, size: 9, color: { argb: cpg ? "FF6A1B9A" : "FF1565C0" } }; }
@@ -95,8 +97,8 @@
       });
       row.height = 19;
     });
-    dongTong(ws0, 5 + tong.length, "F", 7, 8, tkg, tm3, 19);
-    [9, 14, 13, 26, 38, 18, 8, 8, 22, 14, 11, 20, 10, 13, 14, 22, 22, 14, 28].forEach((w, i) => { ws0.getColumn(i + 1).width = w; });
+    dongTong(ws0, 5 + tong.length, "F", 7, 8, tkg, tm3, 20);
+    [9, 14, 13, 26, 38, 18, 8, 8, 22, 14, 11, 20, 10, 13, 14, 22, 22, 14, 28, 17].forEach((w, i) => { ws0.getColumn(i + 1).width = w; });
     // ── mỗi hình thức 1 sheet ──
     const nhom = new Map();
     ds.forEach((r) => { const k = NHOM[r.d.nh] ? r.d.nh : "Khac"; if (!nhom.has(k)) nhom.set(k, []); nhom.get(k).push(r); });
