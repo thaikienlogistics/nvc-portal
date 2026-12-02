@@ -66,10 +66,7 @@
         c = data;
         try { localStorage.setItem(KHOA_MH, JSON.stringify(c)); } catch (e) { /* máy hết chỗ: dùng trong phiên */ }
       }
-      T.mh = new Map((c.ds || []).map(([ma, ten, dvt]) => [ma, { ten: ten || "", dvt: dvt || "" }]));
-      const dl = $("ds-ma-hang"), f = document.createDocumentFragment();
-      T.mh.forEach((v, ma) => { const o = el("option"); o.value = ma; o.label = [v.ten, v.dvt].filter(Boolean).join(" · "); f.appendChild(o); });
-      dl.innerHTML = ""; dl.appendChild(f);
+      T.mh = new Map((c.ds || []).map(([ma, ten, dvt]) => [ma, { ten: ten || "", dvt: dvt || "", km: khongDau(ma), kt: khongDau(ten) }]));
     })().finally(() => { T.mhTai = null; });
     return T.mhTai;
   }
@@ -78,8 +75,73 @@
     const s = String(chu || "").trim();
     if (!s || T.mh.has(s)) return s;
     const k = khongDau(s);
-    for (const [ma, v] of T.mh) if (khongDau(ma) === k || khongDau(v.ten) === k) return ma;
+    for (const [ma, v] of T.mh) if (v.km === k || v.kt === k) return ma;
     return s;
+  }
+  // Gợi ý khi gõ ở ô Mã hàng / Tên hàng: không dấu, nhiều từ không cần liền nhau ("tra cuc" → Trà hoa cúc), khớp mã lẫn tên.
+  // Hộp nằm TRONG dialog (top layer) với position:fixed — dialog không transform nên toạ độ theo màn hình, không bị cắt.
+  const GY = { hop: el("div", "gy"), o: null, ds: [], i: -1 };
+  GY.hop.hidden = true;
+  GY.hop.onmousedown = (e) => e.preventDefault();          // bấm vào hộp / thanh cuộn không làm ô nhập mất focus
+  $("d-th-tao").append(GY.hop);
+  $("d-th-tao").addEventListener("scroll", anGoiY);
+  $("d-th-tao").addEventListener("close", anGoiY);
+  window.addEventListener("resize", anGoiY);
+  function timGoiY(q, toiDa = 40) {
+    const tu = khongDau(q).split(/\s+/).filter(Boolean), kq = [];
+    for (const [ma, v] of T.mh) {
+      if (tu.every((t) => v.km.includes(t) || v.kt.includes(t))) kq.push([v.km.startsWith(tu[0]) ? 0 : v.kt.startsWith(tu[0]) ? 1 : 2, ma, v]);
+    }
+    kq.sort((a, b) => a[0] - b[0] || a[2].ten.length - b[2].ten.length);
+    return { ds: kq.slice(0, toiDa), n: kq.length };
+  }
+  function moGoiY(o) {
+    const q = o.value.trim(), hop = GY.hop;
+    if (q.length < (o.classList.contains("t-mh") ? 1 : 2)) { anGoiY(); return; }
+    GY.o = o; GY.i = -1; GY.ds = []; hop.innerHTML = "";
+    if (!T.mh.size) {
+      hop.appendChild(el("div", "gy-p", "Chưa có danh mục mã hàng — kho cập nhật trong app exe: NVC ONLINE → tab 📦 Mã hàng → chọn file Excel. "
+        + "Trong lúc chờ vẫn gõ tay mã + tên được."));
+    } else {
+      const { ds, n } = timGoiY(q);
+      GY.ds = ds.map((x) => x[1]);
+      if (!ds.length) hop.appendChild(el("div", "gy-p", "Không thấy mã nào khớp — gõ tay tên hàng (mã ngoài danh mục sẽ tô vàng)."));
+      ds.forEach(([, ma, v], i) => {
+        const d = el("div", "gy-d"); d.setAttribute("role", "option");
+        d.append(el("b", null, ma), el("span", null, v.ten || "—"), el("small", null, v.dvt));
+        d.onmousedown = (e) => { e.preventDefault(); chonGoiY(i); };
+        hop.appendChild(d);
+      });
+      if (n > ds.length) hop.appendChild(el("div", "gy-p", `… còn ${n - ds.length} mã nữa — gõ thêm chữ để lọc`));
+    }
+    const r = o.getBoundingClientRect(), rong = Math.min(Math.max(r.width, 380), innerWidth - 16), duoi = innerHeight - r.bottom;
+    const len = duoi < 220 && r.top > duoi;
+    Object.assign(hop.style, { left: `${Math.max(8, Math.min(r.left, innerWidth - rong - 8))}px`, width: `${rong}px`,
+      top: len ? "" : `${r.bottom + 4}px`, bottom: len ? `${innerHeight - r.top + 4}px` : "",
+      maxHeight: `${Math.min(320, (len ? r.top : duoi) - 12)}px` });
+    hop.hidden = false;
+  }
+  function anGoiY() { GY.hop.hidden = true; GY.o = null; GY.i = -1; }
+  function chonGoiY(i) {
+    const ma = GY.ds[i], v = T.mh.get(ma), r = GY.o && GY.o.closest(".th-sua");
+    if (!v || !r) return;
+    const mh = r.querySelector(".t-mh");
+    mh.value = ma; mh.classList.remove("la"); mh.title = "";
+    r.querySelector(".t-h").value = v.ten;
+    if (v.dvt) r.querySelector(".t-dvt").value = v.dvt;
+    anGoiY();
+    r.querySelector(".t-sl").focus();
+  }
+  function phimGoiY(e) {
+    if (GY.hop.hidden || GY.o !== e.target) return;
+    const ds = GY.hop.querySelectorAll(".gy-d");
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && ds.length) {
+      e.preventDefault();
+      GY.i = (GY.i + (e.key === "ArrowDown" ? 1 : -1) + ds.length) % ds.length;
+      ds.forEach((d, k) => d.classList.toggle("on", k === GY.i));
+      ds[GY.i].scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter" && ds.length) { e.preventDefault(); chonGoiY(Math.max(GY.i, 0)); }
+    else if (e.key === "Escape") { e.preventDefault(); anGoiY(); }   // Esc chỉ đóng gợi ý, không đóng cả form
   }
 
   function veDs() {
@@ -428,9 +490,19 @@
       r.appendChild(i); return i;
     };
     const mb = o("t-mb", d.mb, "Mã bill"), q = o("t-q", d.quan, "Quán (tự điền)");
-    const mh = o("t-mh", d.ma_hang, "Mã hàng"), h = o("t-h", d.hang, "Tên hàng (tự điền)");
+    const mh = o("t-mh", d.ma_hang, "Gõ mã / tên…"), h = o("t-h", d.hang, "Tên hàng (gõ để tìm)");
     o("t-sl", d.sl, "SL thiếu", true); const dvt = o("t-dvt", d.dvt, "ĐVT");
-    mb.setAttribute("list", "th-ds-don"); mh.setAttribute("list", "ds-ma-hang");
+    mb.setAttribute("list", "th-ds-don");
+    [mh, h].forEach((i) => {
+      i.autocomplete = "off";
+      i.addEventListener("input", () => moGoiY(i));
+      i.addEventListener("keydown", phimGoiY);
+      i.addEventListener("blur", anGoiY);
+    });
+    h.addEventListener("change", () => {
+      const ma = mh.value.trim() ? "" : timMa(h.value), v = T.mh.get(ma);
+      if (v) { mh.value = ma; if (v.dvt && !dvt.value) dvt.value = v.dvt; }
+    });
     mb.addEventListener("input", () => goiYDon(mb.value));
     mb.addEventListener("change", () => { const x = T.don.get(mb.value.trim()); if (x && !q.value) q.value = x; });
     mh.addEventListener("change", () => {

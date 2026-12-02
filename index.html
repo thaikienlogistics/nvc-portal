@@ -296,6 +296,14 @@ dialog.hop.rong{width:min(1000px,calc(100% - 24px))}
 .th-sua input{padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font-size:.9rem;min-width:0}
 .th-sua input:disabled{opacity:.6}
 .th-sua input.la{border-color:#e0a030;background:var(--amber-bg)}
+.gy{position:fixed;z-index:20;background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  box-shadow:0 12px 32px rgba(15,23,42,.22);overflow:auto;padding:4px}
+.gy-d{display:grid;grid-template-columns:minmax(70px,auto) 1fr auto;gap:10px;align-items:baseline;padding:7px 9px;
+  border-radius:7px;cursor:pointer}
+.gy-d b{font:600 12.5px ui-monospace,Consolas,monospace;color:var(--accent)}
+.gy-d small{color:var(--muted);white-space:nowrap}
+.gy-d:hover,.gy-d.on{background:var(--new-bg)}
+.gy-p{padding:8px 10px;color:var(--muted);font-size:.85rem;line-height:1.45}
 /* kho: tra đơn trên web → ⚠ báo thiếu ngay từ đơn */
 .th-tra{display:flex;flex-direction:column;gap:6px;margin:-2px 0 10px}
 .th-tra-dong{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 12px;background:var(--surface);
@@ -487,7 +495,6 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
   </form>
 </dialog>
 <datalist id="th-ds-don"></datalist>
-<datalist id="ds-ma-hang"></datalist>
 <datalist id="ds-quan"></datalist>
 <datalist id="ds-dc"></datalist>
 <dialog id="d-ph" class="hop">
@@ -503,9 +510,9 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261202-13"></script>
-<script src="excel.js?v=20261202-13"></script>
-<script src="app.js?v=20261202-13"></script>
-<script src="thieu.js?v=20261202-13"></script>
+<script src="config.js?v=20261202-14"></script>
+<script src="excel.js?v=20261202-14"></script>
+<script src="app.js?v=20261202-14"></script>
+<script src="thieu.js?v=20261202-14"></script>
 </body>
 </html>
