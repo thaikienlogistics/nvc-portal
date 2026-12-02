@@ -77,6 +77,7 @@
   }
   async function taiDu(dau) {
     $("b-tai-lai").disabled = true;
+    if (dau) { S.dangTai = true; ve(); }
     try {
       const { data: lan } = await sb.from("nvc_lan_day").select("luc").order("id", { ascending: false }).limit(1);
       $("h-cap-nhat").textContent = lan && lan[0] ? `Kho cập nhật lúc ${gio(lan[0].luc)} · ${S.tk.ho_ten || S.tk.username}` : (S.tk.ho_ten || S.tk.username);
@@ -100,7 +101,10 @@
     } catch (e) {
       if (/JWT|token/i.test(e.message || "")) { hienDn("Phiên đăng nhập hết hạn — đăng nhập lại"); return; }
       toast("Lỗi tải đơn: " + (e.message || e), 6000);
-    } finally { $("b-tai-lai").disabled = false; }
+    } finally {
+      $("b-tai-lai").disabled = false;
+      if (dau) { S.dangTai = false; ve(); }
+    }
   }
   $("b-tai-lai").onclick = () => taiDu(false);
 
@@ -141,11 +145,17 @@
     [["can", "cần xem (mới / đổi / huỷ)", "moi"], ["moi", "🆕 đơn mới", "moi"], ["doi", "✏️ có thay đổi", "doi"], ["huy", "❌ mới bị huỷ", "huy"],
       ["tat", "tất cả trong khoảng ngày", ""], ["da", "✓ đã ghi nhận", "da"]].forEach(([k, chu, lop]) => {
       const b = el("button", lop + (S.loc === k ? " on" : ""));
-      b.appendChild(el("b", null, String(dem[k]))); b.appendChild(el("span", null, chu));
+      b.appendChild(el("b", null, S.dangTai ? "…" : String(dem[k]))); b.appendChild(el("span", null, chu));
       b.onclick = () => { S.loc = k; S.chon.clear(); ve(); };
       tk.appendChild(b);
     });
     const bang = $("bang"); bang.innerHTML = "";
+    if (S.dangTai) {                      // mở lại trang: chưa tải xong thì KHÔNG báo "không có đơn" / cho bấm Excel
+      bang.appendChild(el("div", "trong", "⏳ Đang tải đơn…"));
+      $("b-ghi-nhan").disabled = true; $("b-excel").disabled = true;
+      $("b-ghi-nhan").textContent = "✓ Ghi nhận"; $("b-excel").textContent = "📥 Tải Excel"; $("hd-chu").textContent = "";
+      return;
+    }
     if (!ds.length) {
       bang.appendChild(el("div", "trong", S.loc === "can" ? "✓ Không còn đơn nào cần xem — đã ghi nhận hết." : "Không có đơn nào."));
     } else {
