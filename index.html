@@ -180,6 +180,9 @@ main.wrap{max-width:1440px}
 .the{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.72rem;font-weight:700;white-space:nowrap}
 .the.moi{background:var(--new-bg);color:var(--new)} .the.doi{background:var(--amber-bg);color:var(--amber)}
 .the.huy{background:var(--warn-bg);color:var(--warn)} .the.da{background:var(--ok-bg);color:var(--ok)}
+.the.do{background:var(--warn);color:#fff} .the.xam{background:var(--bg);color:var(--muted);border:1px solid var(--border)}
+.tk button.do:not(.on) b{color:var(--warn)}
+.tab .so.vang{background:#e0a030;margin-left:3px}
 .mb{font-family:Consolas,ui-monospace,monospace;font-size:.82rem}
 .doi-chi-tiet{grid-column:3/-1;margin:3px 0 1px;font-size:.8rem;color:var(--amber);background:var(--amber-bg);border-radius:8px;padding:3px 9px}
 .ph-moi{color:var(--warn);font-weight:600} .ph-da_xem{color:var(--ok)}
@@ -251,7 +254,7 @@ dialog.hop h3{margin:0 0 4px;font-size:1.05rem}
 .dong-th:first-child{border-top:0}
 .dong-th:hover{background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
 .dong-th:focus-visible{outline:2px solid var(--accent-2);outline-offset:-2px}
-.dong-th.st-cho_nvc{border-left-color:var(--new)} .dong-th.st-cho_kho{border-left-color:#e0a030} .dong-th.st-huy{opacity:.7}
+.dong-th.st-cho_nvc{border-left-color:var(--warn)} .dong-th.st-cho_kho{border-left-color:#e0a030} .dong-th.st-huy{opacity:.7}
 .dong-th .c1{display:flex;flex-direction:column;min-width:0} .dong-th .nx{font-size:.8rem;color:var(--muted)}
 .dong-th .c3,.dong-th .c5{color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dong-th .c2{display:flex;flex-direction:column;min-width:0}
@@ -266,6 +269,32 @@ dialog.hop h3{margin:0 0 4px;font-size:1.05rem}
 .th-gop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .nut-nhanh{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
 .nut-nhanh .nut{min-height:32px;padding:0 12px;font-size:.84rem}
+/* nhãn phương án nhà xe / kho xác nhận — màu cố định để nhìn lướt cả bảng */
+.pill{display:inline-flex;align-items:center;gap:4px;max-width:100%;width:fit-content;padding:3px 10px;border-radius:999px;font-size:.84rem;
+  font-weight:600;line-height:1.35;border:1px solid transparent}
+.pill.xl-bu{background:var(--new-bg);color:var(--new);border-color:color-mix(in srgb,var(--new) 28%,transparent)}
+.pill.xl-bt{background:var(--warn-bg);color:var(--warn);border-color:color-mix(in srgb,var(--warn) 28%,transparent)}
+.pill.xl-tra{background:color-mix(in srgb,#7c3aed 12%,var(--surface));color:#6d28d9;border-color:color-mix(in srgb,#7c3aed 30%,transparent)}
+.pill.xl-du{background:var(--ok-bg);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 28%,transparent)}
+.pill.xl-kb{background:var(--amber-bg);color:var(--amber);border-color:color-mix(in srgb,var(--amber) 30%,transparent)}
+.pill.xl-chua{color:var(--muted);border:1px dashed var(--border);font-weight:500}
+.pill.xn-ok{background:var(--ok);color:#fff}
+.pill.xn-khong{background:var(--warn);color:#fff}
+.pill.xn-cho{background:var(--amber-bg);color:var(--amber);border-color:color-mix(in srgb,var(--amber) 35%,transparent)}
+.pill.xn-chot{background:#4338ca;color:#fff}
+.pill.xn-trong{color:var(--muted);font-weight:500;padding:3px 0}
+.th-dong.xl-ok:not(.th-dau){background:color-mix(in srgb,var(--ok) 6%,var(--surface))}
+.th-dong.xl-khong{background:color-mix(in srgb,var(--warn) 6%,var(--surface))}
+.th-dong select[data-v="dong_y"]{border-color:var(--ok);background:var(--ok-bg);color:var(--ok);font-weight:600}
+.th-dong select[data-v="khong"]{border-color:var(--warn);background:var(--warn-bg);color:var(--warn);font-weight:600}
+.th-dong select[data-v^="kho:"]{border-color:#4338ca;background:color-mix(in srgb,#4338ca 10%,var(--surface));color:#4338ca;font-weight:600}
+.th-dong select[data-v="bu_hang"]{border-color:var(--new);background:var(--new-bg);color:var(--new);font-weight:600}
+.th-dong select[data-v="boi_thuong"]{border-color:var(--warn);background:var(--warn-bg);color:var(--warn);font-weight:600}
+.th-dong select[data-v="tra_hang"]{border-color:#7c3aed;color:#6d28d9;font-weight:600}
+.th-dong select[data-v="du_hang"]{border-color:var(--ok);background:var(--ok-bg);color:var(--ok);font-weight:600}
+.th-dong select option,.th-dong select optgroup{background:var(--surface);color:var(--text);font-weight:400}
+.nut.do{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,var(--border))}
+.nut.do:hover{background:var(--warn);color:#fff}
 .th-tong{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 0;font-size:.86rem;color:var(--muted)}
 .th-tong b{color:var(--text)}
 .loi-nho{color:var(--warn);font-size:.78rem}
@@ -417,7 +446,7 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
     <nav class="tab">
       <button data-tab="don" class="on">📦 Đơn của nhà xe</button>
       <button data-tab="them">➕ Báo đơn thiếu <span class="so hidden" id="so-them"></span></button>
-      <button data-tab="thieu">⚠ Thiếu hàng <span class="so hidden" id="so-thieu"></span></button>
+      <button data-tab="thieu">⚠ Thiếu hàng <span class="so hidden" id="so-thieu"></span><span class="so vang hidden" id="so-thieu-kho"></span></button>
     </nav>
     <div id="tab-don">
       <div class="tk" id="tk"></div>
@@ -563,9 +592,9 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261202-16"></script>
-<script src="excel.js?v=20261202-16"></script>
-<script src="app.js?v=20261202-16"></script>
-<script src="thieu.js?v=20261202-16"></script>
+<script src="config.js?v=20261202-18"></script>
+<script src="excel.js?v=20261202-18"></script>
+<script src="app.js?v=20261202-18"></script>
+<script src="thieu.js?v=20261202-18"></script>
 </body>
 </html>

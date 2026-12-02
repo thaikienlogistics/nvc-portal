@@ -11,12 +11,13 @@
   const XL = { bu_hang: "🚚 Giao bù hàng", boi_thuong: "💵 Bồi thường tiền", tra_hang: "↩ Trả hàng", du_hang: "✓ Đã giao đủ" };
   const XL_KHO = { kho_bu: "🏭 Kho bù cho quán", ...XL };    // kho tự chốt được thêm "kho bù", nhà xe thì không
   const coSo = (k) => k === "bu_hang" || k === "tra_hang" || k === "kho_bu";
-  const TT = { cho_nvc: ["⏳ Chờ nhà xe xử lý", "moi"], cho_kho: ["📨 Chờ kho xác nhận", "doi"], dong: ["✓ Đã xong", "da"],
-    huy: ["Đã huỷ", "huy"] };
+  // Đỏ = nhà xe CHƯA có phương án xử lý (việc gấp) · vàng = chờ kho xác nhận · xanh = xong · xám = huỷ
+  const TT = { cho_nvc: ["⚠ Chờ nhà xe xử lý", "do"], cho_kho: ["📨 Chờ kho xác nhận", "doi"], dong: ["✓ Đã xong", "da"],
+    huy: ["Đã huỷ", "xam"] };
   const dangMo = (v) => v && (v.trang_thai === "cho_nvc" || v.trang_thai === "cho_kho");
-  const LOC = [["mo", "Đang mở", dangMo, ""], ["cho_nvc", "Chờ nhà xe", (v) => v.trang_thai === "cho_nvc", "moi"],
+  const LOC = [["mo", "Đang mở", dangMo, ""], ["cho_nvc", "Chờ nhà xe", (v) => v.trang_thai === "cho_nvc", "do"],
     ["cho_kho", "Chờ kho", (v) => v.trang_thai === "cho_kho", "doi"], ["dong", "Đã xong", (v) => v.trang_thai === "dong", ""],
-    ["huy", "Đã huỷ", (v) => v.trang_thai === "huy", "huy"], ["tat", "Tất cả", () => true, ""]];
+    ["huy", "Đã huỷ", (v) => v.trang_thai === "huy", ""], ["tat", "Tất cả", () => true, ""]];
   const T = { kho: false, uid: "", vu: [], loc: "mo", nvc: "", q: "", ct: null, sua: null, xoa: [], anhMoi: [], don: new Map(), hen: null,
     mh: new Map(), mhTai: null };
   const tien = (n) => `${so(n, 0)}đ`;
@@ -36,22 +37,41 @@
     await taiVu();
   };
   window.thieuTai = () => taiVu();
+  // Kho đổi nhà xe ở thanh trên → tab thiếu hàng chỉ hiện vụ nhà xe đó (vẫn chọn "Tất cả nhà xe" trong tab để xem chung)
+  window.thieuDatNvc = (ma) => { T.nvc = ma || ""; $("th-nvc").value = T.nvc; demSo(); veDs(); };
 
   // ── DANH SÁCH VỤ ──
   async function taiVu() {
     const { data, error } = await sb.from("nvc_v_thieu").select("*").order("cap_nhat", { ascending: false }).limit(500);
     if (error) { if (!/nvc_v_thieu/.test(error.message)) toast("Lỗi tải thiếu hàng: " + error.message, 6000); return; }
     T.vu = data || [];
-    const can = T.vu.filter((v) => v.trang_thai === (T.kho ? "cho_kho" : "cho_nvc")).length;
-    $("so-thieu").textContent = String(can); $("so-thieu").classList.toggle("hidden", !can);
+    demSo();
     veDs();
+  }
+  // Số trên tab (kho: theo nhà xe đang chọn): ĐỎ = vụ nhà xe chưa có phương án xử lý · VÀNG (chỉ kho) = vụ chờ kho xác nhận.
+  // Ô chọn nhà xe kèm số vụ đang mở từng nhà xe.
+  function demSo() {
+    const hop = (v) => !T.nvc || v.nvc === T.nvc;
+    const choNx = T.vu.filter((v) => v.trang_thai === "cho_nvc" && hop(v)).length;
+    const choKho = T.kho ? T.vu.filter((v) => v.trang_thai === "cho_kho" && hop(v)).length : 0;
+    const a = $("so-thieu"), b = $("so-thieu-kho");
+    a.textContent = String(choNx); a.classList.toggle("hidden", !choNx);
+    a.title = T.kho ? `${choNx} vụ nhà xe CHƯA có phương án xử lý` : `${choNx} vụ thiếu hàng bạn cần chọn phương án xử lý`;
+    b.textContent = String(choKho); b.classList.toggle("hidden", !choKho); b.title = `${choKho} vụ chờ KHO xác nhận phương án`;
+    [...$("th-nvc").options].forEach((o) => {
+      if (!o.value) return;
+      const n = T.vu.filter((v) => v.nvc === o.value && dangMo(v)).length;
+      o.text = n ? `${o.dataset.ten} · ${n} đang mở` : o.dataset.ten;
+    });
   }
   async function taiHang() {
     const { data } = await sb.from("nvc_hang").select("ma,ten").order("ten");
     [$("th-nvc"), $("tht-nvc")].forEach((s, i) => {
       s.innerHTML = ""; s.appendChild(new Option(i ? "— Chọn nhà xe —" : "Tất cả nhà xe", ""));
-      (data || []).forEach((h) => s.appendChild(new Option(h.ten, h.ma)));
+      (data || []).forEach((h) => { const o = new Option(h.ten, h.ma); o.dataset.ten = h.ten; s.appendChild(o); });
     });
+    $("th-nvc").value = T.nvc;
+    demSo();
   }
   // Danh mục mã hàng: giữ trong máy (localStorage), mỗi lần mở chỉ hỏi mốc {n, moc} — đổi mới tải lại cả danh mục.
   // Web chưa cài danh mục / lỗi mạng → form vẫn gõ tay mã + tên được.
@@ -192,7 +212,7 @@
       box.appendChild(r);
     });
   }
-  $("th-nvc").onchange = () => { T.nvc = $("th-nvc").value; veDs(); };
+  $("th-nvc").onchange = () => { T.nvc = $("th-nvc").value; demSo(); veDs(); };
   let henQ = null;
   $("th-q").oninput = () => { clearTimeout(henQ); henQ = setTimeout(() => { T.q = khongDau($("th-q").value.trim()); veDs(); }, 200); };
 
@@ -221,6 +241,13 @@
   const chuXn = (d) => (d.xl_ben === "kho" && d.kho_xn === "dong_y" ? `🏭 Kho đã chốt${d.kho_ghi_chu ? ` (${d.kho_ghi_chu})` : ""}`
     : d.kho_xn === "dong_y" ? `${d.xu_ly === "du_hang" ? "✓ Đồng ý" : "✓ Đã nhận bù"}${d.kho_ghi_chu ? ` (${d.kho_ghi_chu})` : ""}`
     : d.kho_xn === "khong" ? `✗ Không đồng ý${d.kho_ghi_chu ? ": " + d.kho_ghi_chu : ""}` : d.xu_ly ? "⏳ Chưa xác nhận" : "—");
+  // Nhãn màu: phương án nhà xe (giao bù xanh dương · bồi thường đỏ · trả hàng tím · đủ xanh lá · kho bù cam) và kho xác nhận
+  // (đồng ý xanh đặc · không đồng ý đỏ đặc · chờ xác nhận vàng · kho tự chốt chàm) — nhìn lướt biết mã nào xong / vướng
+  const LOP_XL = { bu_hang: "xl-bu", boi_thuong: "xl-bt", tra_hang: "xl-tra", du_hang: "xl-du", kho_bu: "xl-kb" };
+  const nhanXl = (d) => el("span", "pill " + (LOP_XL[d.xu_ly] || "xl-chua"), chuXl(d));
+  const nhanXn = (d) => el("span", "pill " + (d.xl_ben === "kho" && d.kho_xn === "dong_y" ? "xn-chot" : d.kho_xn === "dong_y" ? "xn-ok"
+    : d.kho_xn === "khong" ? "xn-khong" : d.xu_ly ? "xn-cho" : "xn-trong"), chuXn(d));
+  const toMau = (s) => { s.dataset.v = s.value; s.addEventListener("change", () => { s.dataset.v = s.value; }); };
   // Mã còn sửa được: kho — mọi mã khi vụ mở (kho chốt được cả mã nhà xe chưa xử lý) · nhà xe — mã kho chưa đồng ý / chưa chốt
   const suaDong = (d, mo) => mo && (T.kho || d.kho_xn !== "dong_y");
   // Ô số đi kèm cách xử lý: SL (giao bù / trả / kho bù) hoặc tiền (bồi thường); đổi cách → điền sẵn SL thiếu
@@ -321,7 +348,7 @@
     const loat = dong.filter((d) => suaDong(d, mo)).length >= 2;
     if (loat) sd.appendChild(thanhLoat(sd));
     const bang = el("div", "th-bang"), d0 = el("div", "th-dong th-dau");
-    ["Mã thiếu", "Cách xử lý", "Kho xác nhận"].forEach((c) => d0.appendChild(el("div", null, c)));
+    ["Mã thiếu", "Phương án xử lý (nhà xe)", "Kho xác nhận phương án"].forEach((c) => d0.appendChild(el("div", null, c)));
     bang.appendChild(d0);
     // Nhóm theo mã bill (quán + file nguồn ở đầu nhóm) — xử lý cả bill 1 lần bằng ô "chọn cả bill", hoặc lẻ từng mã
     const nhom = new Map();
@@ -369,6 +396,7 @@
       nut("✏️ Sửa vụ", "", () => moTao(T.ct)); nut("🔒 Đóng vụ", "", () => doiTt("dong")); nut("🗑 Huỷ vụ", "", () => doiTt("huy"));
     }
     if (T.kho && !mo) nut("↺ Mở lại vụ", "", () => doiTt("mo"));
+    if (T.kho && vu.trang_thai === "huy") nut("🗑 Xoá vĩnh viễn", "do", xoaVu);
     box.appendChild(nb);
   }
   function dauNhom(mb, ds, mo, loat) {
@@ -379,7 +407,8 @@
       cb.onchange = () => h.parentNode.querySelectorAll(`.th-dong[data-nhom="${CSS.escape(mb)}"] input.chon`).forEach((c) => { c.checked = cb.checked; });
       lb.append(cb, ten); h.appendChild(lb);
     } else h.appendChild(ten);
-    const phu = [d0.nguon && `📄 ${d0.nguon}`, `${ds.length} mã`].filter(Boolean).join(" · ");
+    const phu = [d0.nguon && `📄 ${d0.nguon}`, `${ds.length} mã · ✓ ${ds.filter((d) => d.kho_xn === "dong_y").length}/${ds.length} xong`]
+      .filter(Boolean).join(" · ");
     h.appendChild(el("small", null, phu));
     return h;
   }
@@ -401,12 +430,12 @@
     if (d.ma_hang && d.hang) a.appendChild(el("span", null, d.hang));
     if (!d.mb && d.quan) a.appendChild(el("span", null, d.quan));
     a.appendChild(el("span", null, `thiếu ${so(d.sl)}${d.dvt ? " " + d.dvt : ""}`));
-    const b = el("div", "th-nvc"); b.appendChild(el("small", "nhan", "Cách xử lý"));
+    const b = el("div", "th-nvc"); b.appendChild(el("small", "nhan", "Phương án xử lý"));
     if (!T.kho && suaDong(d, mo)) {
       const s = el("select", "xl"); s.setAttribute("aria-label", "Cách xử lý");
       s.appendChild(new Option("— Chọn cách xử lý —", ""));
       Object.entries(XL).forEach(([k, chu]) => s.appendChild(new Option(chu, k)));
-      s.value = d.xu_ly;
+      s.value = d.xu_ly; toMau(s);
       const n = oSo(), gc = el("input", "gc");
       gc.placeholder = "Ghi chú (vd: giao bù ngày 05/12)"; gc.maxLength = 500; gc.value = d.nvc_ghi_chu || "";
       oSoXl(d, s, n);
@@ -414,10 +443,10 @@
       b.append(h, gc);
       if (d.kho_xn === "khong") b.appendChild(el("small", "loi-nho", `Kho không đồng ý${d.kho_ghi_chu ? ": " + d.kho_ghi_chu : ""} — sửa lại rồi gửi`));
     } else {
-      b.appendChild(el("span", null, chuXl(d)));
-      if (d.nvc_luc) b.appendChild(el("small", "mo", `${d.xl_ben === "kho" ? "🏭 Kho chốt · " : ""}${d.nvc_nguoi} · ${gio(d.nvc_luc)}`));
+      b.appendChild(nhanXl(d));
+      if (d.nvc_luc) b.appendChild(el("small", "mo", `${d.xl_ben === "kho" ? "🏭 Kho chốt · " : "🚚 "}${d.nvc_nguoi} · ${gio(d.nvc_luc)}`));
     }
-    const c = el("div", "th-kho"); c.appendChild(el("small", "nhan", "Kho xác nhận"));
+    const c = el("div", "th-kho"); c.appendChild(el("small", "nhan", "Kho xác nhận phương án"));
     if (T.kho && mo) {
       // Kho: xác nhận cách nhà xe xử lý, HOẶC tự chốt cách xử lý (kho bù cho quán…) → mã xong luôn, nhà xe chỉ xem
       const s = el("select", "xn"), khoChot = d.xl_ben === "kho"; s.setAttribute("aria-label", "Kho xác nhận / tự chốt");
@@ -430,7 +459,7 @@
       const g2 = el("optgroup"); g2.label = "🏭 Kho tự chốt (xong luôn, nhà xe chỉ xem)";
       Object.entries(XL_KHO).forEach(([k, chu]) => g2.appendChild(new Option(k === "kho_bu" ? chu : "Kho chốt: " + chu, "kho:" + k)));
       s.appendChild(g2);
-      s.value = khoChot ? "kho:" + d.xu_ly : d.kho_xn;
+      s.value = khoChot ? "kho:" + d.xu_ly : d.kho_xn; toMau(s);
       const n = oSo(), gc = el("input", "gc");
       gc.placeholder = "Ghi chú kho (lý do không đồng ý, ngày bù…)"; gc.maxLength = 500; gc.value = d.kho_ghi_chu || "";
       oSoXl(d, s, n);
@@ -438,7 +467,7 @@
       const h = el("div", "hang-xl"); h.append(s, n);
       c.append(h, gc);
     } else {
-      c.appendChild(el("span", null, chuXn(d)));
+      c.appendChild(nhanXn(d));
       if (d.kho_luc && d.kho_xn) c.appendChild(el("small", "mo", gio(d.kho_luc)));
     }
     r.append(a, b, c);
@@ -479,6 +508,17 @@
     if (error) { toast(error.message, 6000); return; }
     toast(data === "dong" ? "✓ Đã xác nhận đủ — vụ đã đóng" : data === "cho_nvc" ? "💾 Đã lưu — chờ nhà xe sửa mã không đồng ý" : "💾 Đã lưu xác nhận");
     await moVu(T.ct.vu.id); taiVu();
+  }
+  // Vụ đã huỷ → xoá hẳn (mã, ảnh, lịch sử). Server xoá dữ liệu trước, trả đường dẫn ảnh → xoá tệp trong Storage
+  async function xoaVu() {
+    const vu = T.ct.vu;
+    if (!confirm(`XOÁ VĨNH VIỄN vụ ${vu.ma}?\n\nMọi mã thiếu, ảnh, lịch sử của vụ sẽ mất hẳn — KHÔNG khôi phục được.`)) return;
+    const { data: anh, error } = await sb.rpc("nvc_thieu_xoa", { p_vu: vu.id });
+    if (error) { toast(error.message, 6000); return; }
+    if (anh && anh.length) await sb.storage.from(KHO_ANH).remove(anh);
+    $("d-th").close();
+    toast(`🗑 Đã xoá vĩnh viễn vụ ${vu.ma}${anh && anh.length ? ` (kèm ${anh.length} ảnh)` : ""}`, 5000);
+    taiVu();
   }
   async function doiTt(tt) {
     let ly = "";
@@ -634,7 +674,11 @@
       const { data, error } = await sb.rpc("nvc_kho_tra_don", { p_q: q });
       box.innerHTML = "";
       if (error) { box.appendChild(el("small", "loi-nho", error.message)); return; }
-      (data || []).slice(0, 20).forEach((x) => {
+      const ds = (data || []).filter((x) => !T.nvc || x.nvc === T.nvc);
+      if (T.nvc && ds.length < (data || []).length) {
+        box.appendChild(el("small", "mo", `Đang tra trong ${$("th-nvc").selectedOptions[0].dataset.ten} — chọn "Tất cả nhà xe" để tra mọi nhà xe`));
+      }
+      ds.slice(0, 20).forEach((x) => {
         const r = el("div", "th-tra-dong"), a = el("div");
         a.appendChild(el("b", null, `${x.mb || x.id} · ${x.quan || "(không tên)"}`)); a.appendChild(el("br"));
         a.appendChild(el("small", null, [x.ten_nvc, x.ngay_xe && "giao xe " + vn(x.ngay_xe), x.huy && "đã huỷ", x.dia_chi]
@@ -643,7 +687,7 @@
         b.onclick = () => moTao(null, { nvc: x.nvc, mb: x.mb || "", quan: x.quan || "", ngay_xe: x.ngay_xe || "" });
         r.append(a, b); box.appendChild(r);
       });
-      if (!(data || []).length) box.appendChild(el("small", "mo", "Không thấy đơn nào khớp."));
+      if (!ds.length) box.appendChild(el("small", "mo", "Không thấy đơn nào khớp."));
     }, 400);
   };
   ["tht-x", "tht-huy"].forEach((id) => { $(id).onclick = () => $("d-th-tao").close(); });
@@ -819,7 +863,7 @@
     $("thx-o-nvc").classList.toggle("hidden", !T.kho);
     if (T.kho) {
       const s = $("thx-nvc");
-      if (!s.options.length) [...$("th-nvc").options].forEach((o) => s.appendChild(new Option(o.text, o.value)));
+      if (!s.options.length) [...$("th-nvc").options].forEach((o) => s.appendChild(new Option(o.dataset.ten || o.text, o.value)));
       s.value = T.nvc;
     }
     $("thx-loi").textContent = ""; $("thx-gui").disabled = false;

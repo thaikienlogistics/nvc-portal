@@ -144,6 +144,7 @@
   }
   async function chonHang() {
     S.hang = S.dsHang.find((h) => h.ma === $("h-nvc").value) || { ma: "", ten: "(chưa có nhà xe)", mau: "" };
+    if (window.thieuDatNvc) window.thieuDatNvc(S.hang.ma);   // tab Thiếu hàng + xuất Excel theo nhà xe đang xem
     document.title = `Kho · ${S.hang.ten} — đơn giao`;
     $("h-ten").textContent = `🏭 Kho · đơn ${S.hang.ten}`;
     S.moc = ""; S.mocXn = ""; S.chon.clear(); S.ph.clear();
