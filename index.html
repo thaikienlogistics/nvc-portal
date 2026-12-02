@@ -246,15 +246,28 @@ dialog.hop h3{margin:0 0 4px;font-size:1.05rem}
 .the-them.da_keo{border-left-color:var(--ok)} .the-them.bo_qua{border-left-color:var(--muted);opacity:.75}
 /* ⚠ thiếu hàng */
 .ds-th{border-top:1px solid var(--border);border-radius:12px}
-.dong-th{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.4fr) 92px;gap:4px 12px;
+.dong-th{display:grid;grid-template-columns:minmax(140px,.9fr) minmax(0,2.1fr) minmax(0,1.1fr) minmax(0,1.2fr) 86px;gap:4px 12px;
   align-items:center;padding:9px 14px 9px 11px;border-top:1px solid var(--border);border-left:4px solid transparent;cursor:pointer;font-size:.88rem}
 .dong-th:first-child{border-top:0}
 .dong-th:hover{background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
 .dong-th:focus-visible{outline:2px solid var(--accent-2);outline-offset:-2px}
 .dong-th.st-cho_nvc{border-left-color:var(--new)} .dong-th.st-cho_kho{border-left-color:#e0a030} .dong-th.st-huy{opacity:.7}
 .dong-th .c1{display:flex;flex-direction:column;min-width:0} .dong-th .nx{font-size:.8rem;color:var(--muted)}
-.dong-th .c2,.dong-th .c3,.dong-th .c5{color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dong-th .c3,.dong-th .c5{color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dong-th .c2{display:flex;flex-direction:column;min-width:0}
+.dong-th .c2>*,.th-nhom>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dong-th .c2 .bq b{font-family:ui-monospace,Consolas,monospace;font-size:.8rem}
+.dong-th .c2 small,.th-nhom small{color:var(--muted);font-size:.76rem}
 .dong-th .c5{text-align:right;font-size:.8rem}
+.dong-th .tien{color:var(--warn);font-weight:600}
+.th-nhom{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:7px 12px;background:var(--bg);border-top:1px solid var(--border);
+  font-size:.86rem}
+.th-nhom b{font-family:ui-monospace,Consolas,monospace}
+.th-gop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.nut-nhanh{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.nut-nhanh .nut{min-height:32px;padding:0 12px;font-size:.84rem}
+.th-tong{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 0;font-size:.86rem;color:var(--muted)}
+.th-tong b{color:var(--text)}
 .loi-nho{color:var(--warn);font-size:.78rem}
 .mo{color:var(--muted);font-size:.78rem}
 dialog.hop.rong{width:min(1000px,calc(100% - 24px))}
@@ -459,7 +472,8 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
       <div class="tk" id="th-tk"></div>
       <div class="loc">
         <label class="o hidden" id="th-o-nvc">Nhà xe<select id="th-nvc"><option value="">Tất cả nhà xe</option></select></label>
-        <label class="o tim">Tìm (mã vụ, phiếu chốt, mã bill…)<input id="th-q" autocomplete="off" placeholder="Gõ mã vụ, mã phiếu chốt, mã bill…"></label>
+        <label class="o tim">Tìm (mã vụ, mã bill, tên quán, file nguồn…)<input id="th-q" autocomplete="off" placeholder="Gõ mã vụ, mã bill, tên quán, file nguồn…"></label>
+        <button class="nut" id="th-xuat" type="button" title="Bảng kê thiếu hàng theo khoảng ngày — chốt cuối tháng / đối chiếu">📥 Xuất Excel</button>
         <button class="nut chinh" id="th-tao" type="button">➕ Báo thiếu hàng</button>
       </div>
       <div class="th-tra hidden" id="th-tra-o">
@@ -499,6 +513,7 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
       <label class="o">Ngày giao xe<input id="tht-ngay" type="date"></label>
       <label class="o rong2">Ghi chú<input id="tht-gc" maxlength="1000" autocomplete="off" placeholder="Vd: quán báo thiếu 2 thùng khi nhận hàng…"></label>
     </div>
+    <p class="ct-hop doi hidden" id="tht-gop"></p>
     <h4>📦 Các mã thiếu</h4>
     <div class="th-sua th-sua-dau"><span>Mã bill</span><span>Quán</span><span>Mã hàng</span><span>Tên hàng</span><span>SL thiếu</span><span>ĐVT</span><span></span></div>
     <div id="tht-ds"></div>
@@ -512,6 +527,24 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
     <div class="th-anh" id="tht-anh"></div>
     <p class="loi" id="tht-loi"></p>
     <div class="nut-hang"><button type="button" class="nut" id="tht-huy">Đóng</button><button class="nut chinh" id="tht-gui">📨 Gửi vụ cho nhà xe</button></div>
+  </form>
+</dialog>
+<dialog id="d-th-xuat" class="hop">
+  <form id="f-thx">
+    <div class="ct-dau"><h3>📥 Xuất bảng kê thiếu hàng</h3><button type="button" class="nut" id="thx-x" aria-label="Đóng">✕</button></div>
+    <p class="th-phu">Mỗi mã thiếu 1 dòng (bill, quán, file nguồn, mã hàng, cách xử lý, tiền bồi thường, kho xác nhận…) + sheet tổng hợp
+      theo nhà xe — dùng chốt cuối tháng / đối chiếu.</p>
+    <div class="nut-nhanh" id="thx-nhanh"></div>
+    <div class="form-th">
+      <label class="o">Từ ngày<input type="date" id="thx-tu" required></label>
+      <label class="o">Đến ngày<input type="date" id="thx-den" required></label>
+      <label class="o">Tính theo<select id="thx-theo"><option value="tao_luc">Ngày báo thiếu</option><option value="ngay_xe">Ngày giao xe</option></select></label>
+      <label class="o">Trạng thái<select id="thx-tt"><option value="">Tất cả (trừ vụ huỷ)</option><option value="dong">Chỉ vụ đã xong</option>
+        <option value="mo">Chỉ vụ đang mở</option><option value="tat">Tất cả kể cả huỷ</option></select></label>
+      <label class="o hidden" id="thx-o-nvc">Nhà xe<select id="thx-nvc"></select></label>
+    </div>
+    <p class="loi" id="thx-loi"></p>
+    <div class="nut-hang"><button type="button" class="nut" id="thx-huy">Đóng</button><button class="nut chinh" id="thx-gui">📥 Tải file Excel</button></div>
   </form>
 </dialog>
 <datalist id="th-ds-don"></datalist>
@@ -530,9 +563,9 @@ footer{padding:22px 0 30px;color:var(--muted);font-size:.8rem;text-align:center}
   </form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20261202-15"></script>
-<script src="excel.js?v=20261202-15"></script>
-<script src="app.js?v=20261202-15"></script>
-<script src="thieu.js?v=20261202-15"></script>
+<script src="config.js?v=20261202-16"></script>
+<script src="excel.js?v=20261202-16"></script>
+<script src="app.js?v=20261202-16"></script>
+<script src="thieu.js?v=20261202-16"></script>
 </body>
 </html>

@@ -157,7 +157,7 @@
     });
     const f = LOC.find((x) => x[0] === T.loc)[2];
     const ds = T.vu.filter((v) => hop(v) && f(v)
-      && (!T.q || khongDau([v.ma, v.ma_chot, v.ds_mb, v.ten_nvc, v.ghi_chu].join(" ")).includes(T.q)));
+      && (!T.q || khongDau([v.ma, v.ma_chot, v.ds_mb, v.ds_quan, v.ds_nguon, v.ten_nvc, v.ghi_chu].join(" ")).includes(T.q)));
     const box = $("th-ds"); box.innerHTML = "";
     if (!ds.length) {
       box.appendChild(el("div", "trong", T.kho ? "Chưa có vụ thiếu hàng nào ở mục này — bấm ➕ Báo thiếu hàng để tạo."
@@ -168,11 +168,22 @@
       const r = el("div", "dong-th st-" + v.trang_thai); r.tabIndex = 0;
       r.onclick = () => moVu(v.id);
       r.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); moVu(v.id); } };
-      const a = el("div", "c1"); a.appendChild(el("b", "mb", v.ma)); if (T.kho) a.appendChild(el("span", "nx", v.ten_nvc));
+      const a = el("div", "c1"); a.appendChild(el("b", "mb", v.ma));
+      a.appendChild(el("span", "nx", [T.kho && v.ten_nvc, v.tao_ben === "nvc" ? "🚚 nhà xe báo" : "🏭 kho báo"].filter(Boolean).join(" · ")));
       r.appendChild(a);
-      r.appendChild(el("div", "c2", [v.ma_chot && `Phiếu chốt ${v.ma_chot}`, v.ngay_xe && `giao xe ${vn(v.ngay_xe).slice(0, 5)}`]
-        .filter(Boolean).join(" · ") || "—"));
-      r.appendChild(el("div", "c3", `${v.so_ma} mã · ✓ ${v.da_xn}/${v.so_ma}${v.so_anh ? ` · 📷 ${v.so_anh}` : ""}`));
+      // Bill + quán là thông tin chính để nhận ra vụ; dòng phụ: file nguồn của đơn + phiếu chốt
+      const b = el("div", "c2"), bq = el("span", "bq"), mbs = (v.ds_mb || "").split(" ").filter(Boolean);
+      bq.append(el("b", null, mbs.length > 2 ? `${mbs.slice(0, 2).join(", ")} +${mbs.length - 2} bill` : mbs.join(", ") || "—"),
+        ` · ${v.ds_quan || "(chưa rõ quán)"}`);
+      bq.title = [v.ds_mb, v.ds_quan].filter(Boolean).join(" · ");
+      b.appendChild(bq);
+      const phu = [v.ds_nguon && `📄 ${v.ds_nguon}`, v.ma_chot && `Phiếu chốt ${v.ma_chot}`].filter(Boolean).join(" · ");
+      if (phu) { const s = el("small", null, phu); s.title = phu; b.appendChild(s); }
+      r.appendChild(b);
+      const c3 = el("div", "c3", `${v.ngay_xe ? `giao xe ${vn(v.ngay_xe).slice(0, 5)} · ` : ""}${v.so_ma} mã · ✓ ${v.da_xn}/${v.so_ma}`
+        + `${v.so_anh ? ` · 📷 ${v.so_anh}` : ""}`);
+      if (Number(v.tien_bt) > 0) c3.append(" · ", el("span", "tien", tien(v.tien_bt)));
+      r.appendChild(c3);
       const c4 = el("div", "c4"); const [chu, lop] = TT[v.trang_thai];
       c4.appendChild(el("span", "the " + lop, chu));
       if (dangMo(v) && v.khong) c4.appendChild(el("small", "loi-nho", ` · ${v.khong} mã kho không đồng ý`));
@@ -264,6 +275,16 @@
       `${vu.tao_ben === "nvc" ? "🚚 Nhà xe báo" : "🏭 Kho báo"} ${gio(vu.tao_luc)}${vu.tao_nguoi ? " · " + vu.tao_nguoi : ""}`]
       .filter(Boolean).join(" · ")));
     if (vu.ghi_chu) box.appendChild(el("p", "ct-hop ph", vu.ghi_chu));
+    if (T.kho && mo) {          // vụ khác cùng nhà xe, đang mở, có chung mã bill → gộp về 1 vụ cho dễ xử lý / đối chiếu
+      const bill = new Set(dong.map((d) => d.mb).filter(Boolean));
+      T.vu.filter((x) => x.id !== vu.id && x.nvc === vu.nvc && dangMo(x) && (x.ds_mb || "").split(" ").some((m) => bill.has(m)))
+        .forEach((x) => {
+          const p = el("div", "ct-hop doi th-gop"), b = el("button", "nut", "🔗 Gộp vào vụ này"); b.type = "button";
+          p.append(el("span", null, `Cùng bill còn vụ ${x.ma} đang mở (${x.so_ma} mã${x.so_anh ? `, ${x.so_anh} ảnh` : ""}) — gộp để xử lý chung 1 vụ`), b);
+          b.onclick = () => gopVu(x, vu);
+          box.appendChild(p);
+        });
+    }
 
     const soKho = anh.filter((a) => a.ben === "kho").length, soNx = anh.length - soKho;
     const conLai = ANH_TOI_DA - (T.kho ? soKho : soNx);
@@ -302,8 +323,20 @@
     const bang = el("div", "th-bang"), d0 = el("div", "th-dong th-dau");
     ["Mã thiếu", "Cách xử lý", "Kho xác nhận"].forEach((c) => d0.appendChild(el("div", null, c)));
     bang.appendChild(d0);
-    dong.forEach((d, i) => bang.appendChild(dongCt(d, i + 1, mo, loat)));
-    sd.appendChild(bang); box.appendChild(sd);
+    // Nhóm theo mã bill (quán + file nguồn ở đầu nhóm) — xử lý cả bill 1 lần bằng ô "chọn cả bill", hoặc lẻ từng mã
+    const nhom = new Map();
+    dong.forEach((d, i) => { const k = d.mb || ""; if (!nhom.has(k)) nhom.set(k, []); nhom.get(k).push([d, i + 1]); });
+    nhom.forEach((ds, mb) => {
+      if (mb || nhom.size > 1) bang.appendChild(dauNhom(mb, ds.map((x) => x[0]), mo, loat));
+      ds.forEach(([d, stt]) => bang.appendChild(dongCt(d, stt, mo, loat)));
+    });
+    sd.appendChild(bang);
+    const tongSl = dong.reduce((s, d) => s + (Number(d.sl) || 0), 0), tienBt = dong.reduce((s, d) => s + (d.xu_ly === "boi_thuong" ? Number(d.tien) || 0 : 0), 0);
+    const tg = el("p", "th-tong");
+    [[`${[...nhom.keys()].filter(Boolean).length}`, " bill"], [so(tongSl), " SL thiếu"], [`${daXn}/${dong.length}`, " mã xong"]]
+      .concat(tienBt ? [[tien(tienBt), " bồi thường"]] : []).forEach(([s, chu]) => { const x = el("span"); x.append(el("b", null, s), chu); tg.appendChild(x); });
+    sd.appendChild(tg);
+    box.appendChild(sd);
 
     const sl = el("section", "th-sec"); sl.appendChild(el("h4", null, "🕘 Lịch sử & trao đổi"));
     const ul = el("div", "th-ls");
@@ -338,17 +371,36 @@
     if (T.kho && !mo) nut("↺ Mở lại vụ", "", () => doiTt("mo"));
     box.appendChild(nb);
   }
+  function dauNhom(mb, ds, mo, loat) {
+    const h = el("div", "th-nhom"), d0 = ds[0], ten = el("span");
+    ten.append(el("b", null, mb ? `🧾 ${mb}` : "Không có mã bill"), d0.quan ? ` · ${d0.quan}` : "");
+    if (loat && ds.some((d) => suaDong(d, mo))) {
+      const lb = el("label", "chon-ma"), cb = el("input"); cb.type = "checkbox"; cb.setAttribute("aria-label", `Chọn cả bill ${mb}`);
+      cb.onchange = () => h.parentNode.querySelectorAll(`.th-dong[data-nhom="${CSS.escape(mb)}"] input.chon`).forEach((c) => { c.checked = cb.checked; });
+      lb.append(cb, ten); h.appendChild(lb);
+    } else h.appendChild(ten);
+    const phu = [d0.nguon && `📄 ${d0.nguon}`, `${ds.length} mã`].filter(Boolean).join(" · ");
+    h.appendChild(el("small", null, phu));
+    return h;
+  }
+  async function gopVu(tu, vao) {
+    if (!confirm(`Gộp vụ ${tu.ma} vào vụ ${vao.ma}?\nToàn bộ mã, ảnh, lịch sử của ${tu.ma} chuyển sang ${vao.ma}; vụ ${tu.ma} bị xoá.`)) return;
+    const { error } = await sb.rpc("nvc_thieu_gop", { p_tu: tu.id, p_vao: vao.id });
+    if (error) { toast(error.message, 6000); return; }
+    toast(`🔗 Đã gộp ${tu.ma} vào ${vao.ma}`);
+    await taiVu(); await moVu(vao.id);
+  }
   function dongCt(d, stt, mo, loat) {
     const r = el("div", "th-dong xl-" + (d.kho_xn === "dong_y" ? "ok" : d.kho_xn === "khong" ? "khong" : d.xu_ly ? "cho" : "moi"));
-    r.dataset.id = d.id;
-    const a = el("div", "th-ma"), tieu = el("b", null, `${stt}. ${d.mb || d.ma_hang || d.hang || "—"}`);
+    r.dataset.id = d.id; r.dataset.nhom = d.mb || "";
+    const a = el("div", "th-ma"), tieu = el("b", null, `${stt}. ${d.ma_hang || d.hang || d.mb || "—"}`);
     if (loat && suaDong(d, mo)) {
       const lb = el("label", "chon-ma"), cb = el("input", "chon"); cb.type = "checkbox"; cb.setAttribute("aria-label", "Chọn mã này");
       lb.append(cb, tieu); a.appendChild(lb);
     } else a.appendChild(tieu);
-    if (d.quan) a.appendChild(el("span", null, d.quan));
-    a.appendChild(el("span", null, [d.mb && d.ma_hang, (d.mb || d.ma_hang) && d.hang, `thiếu ${so(d.sl)}${d.dvt ? " " + d.dvt : ""}`]
-      .filter(Boolean).join(" · ")));
+    if (d.ma_hang && d.hang) a.appendChild(el("span", null, d.hang));
+    if (!d.mb && d.quan) a.appendChild(el("span", null, d.quan));
+    a.appendChild(el("span", null, `thiếu ${so(d.sl)}${d.dvt ? " " + d.dvt : ""}`));
     const b = el("div", "th-nvc"); b.appendChild(el("small", "nhan", "Cách xử lý"));
     if (!T.kho && suaDong(d, mo)) {
       const s = el("select", "xl"); s.setAttribute("aria-label", "Cách xử lý");
@@ -551,7 +603,12 @@
     $("tht-ds").innerHTML = "";
     (ct ? ct.dong : [{ mb: pre ? pre.mb : "", quan: pre ? pre.quan : "" }]).forEach((d) => dongSua(d));
     $("tht-dan").value = ""; $("tht-loi").textContent = "";
-    $("tht-gui").textContent = ct ? "💾 Lưu vụ" : T.kho ? "📨 Gửi vụ cho nhà xe" : "📨 Gửi kho";
+    // Bill đã có vụ đang mở → server gộp mã mới vào vụ đó (1 bill = 1 vụ mở); báo trước cho người nhập biết
+    const gop = !ct && pre && pre.mb ? T.vu.find((x) => dangMo(x) && (!pre.nvc || x.nvc === pre.nvc)
+      && (x.ds_mb || "").split(" ").includes(pre.mb)) : null;
+    $("tht-gop").classList.toggle("hidden", !gop);
+    $("tht-gop").textContent = gop ? `🔗 Bill ${pre.mb} đang có vụ ${gop.ma} mở (${gop.so_ma} mã) — mã bạn nhập sẽ THÊM vào vụ đó, không tạo vụ mới.` : "";
+    $("tht-gui").textContent = ct ? "💾 Lưu vụ" : gop ? `📨 Thêm vào vụ ${gop.ma}` : T.kho ? "📨 Gửi vụ cho nhà xe" : "📨 Gửi kho";
     veAnhMoi();
     if ($("d-th").open) $("d-th").close();
     $("d-th-tao").showModal();
@@ -729,8 +786,75 @@
     $("tht-gui").disabled = false;
     $("d-th-tao").close();
     toast(loiAnh ? `Đã lưu vụ ${vu.ma} nhưng lỗi tải ảnh: ${loiAnh} — mở vụ thêm lại ảnh` : T.sua ? "💾 Đã lưu vụ"
+      : vu.gop ? `🔗 Đã thêm ${vu.moi} mã vào vụ ${vu.ma} (cùng bill — không tạo vụ mới)`
       : T.kho ? `📨 Đã gửi vụ ${vu.ma} cho nhà xe` : `📨 Đã báo kho vụ ${vu.ma} — chọn cách xử lý từng mã rồi bấm "Gửi xử lý cho kho"`, 7000);
     await taiVu();
     moVu(vu.id);
+  };
+
+  // ── 📥 XUẤT EXCEL bảng kê thiếu hàng (chốt cuối tháng / đối chiếu): lọc khoảng ngày → tải vụ + từng mã → excel.js dựng file
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const ngaySau = (s) => { const d = new Date(s + "T00:00:00"); d.setDate(d.getDate() + 1); return iso(d); };
+  async function taiHet(tao) {          // PostgREST trả tối đa 1000 dòng / lần → lấy từng trang
+    const kq = [];
+    for (let i = 0; ; i += 1000) {
+      const { data, error } = await tao().range(i, i + 999);
+      if (error) throw error;
+      kq.push(...(data || []));
+      if (!data || data.length < 1000) return kq;
+    }
+  }
+  (() => {
+    const n = new Date(), y = n.getFullYear(), m = n.getMonth(), box = $("thx-nhanh");
+    [["Tháng này", new Date(y, m, 1), n], ["Tháng trước", new Date(y, m - 1, 1), new Date(y, m, 0)],
+      ["7 ngày qua", new Date(y, m, n.getDate() - 6), n], ["Hôm nay", n, n]].forEach(([chu, tu, den]) => {
+      const b = el("button", "nut", chu); b.type = "button";
+      b.onclick = () => { $("thx-tu").value = iso(tu); $("thx-den").value = iso(den); };
+      box.appendChild(b);
+    });
+  })();
+  $("th-xuat").onclick = () => {
+    const n = new Date();
+    if (!$("thx-tu").value) { $("thx-tu").value = iso(new Date(n.getFullYear(), n.getMonth(), 1)); $("thx-den").value = iso(n); }
+    $("thx-o-nvc").classList.toggle("hidden", !T.kho);
+    if (T.kho) {
+      const s = $("thx-nvc");
+      if (!s.options.length) [...$("th-nvc").options].forEach((o) => s.appendChild(new Option(o.text, o.value)));
+      s.value = T.nvc;
+    }
+    $("thx-loi").textContent = ""; $("thx-gui").disabled = false;
+    $("d-th-xuat").showModal();
+  };
+  ["thx-x", "thx-huy"].forEach((id) => { $(id).onclick = () => $("d-th-xuat").close(); });
+  $("f-thx").onsubmit = async (e) => {
+    e.preventDefault();
+    const tu = $("thx-tu").value, den = $("thx-den").value, theo = $("thx-theo").value, tt = $("thx-tt").value;
+    const nvc = T.kho ? $("thx-nvc").value : "", loi = (m) => { $("thx-loi").textContent = m; }, nut = $("thx-gui");
+    if (!tu || !den || tu > den) { loi("Chọn khoảng ngày (từ ngày ≤ đến ngày)"); return; }
+    nut.disabled = true; nut.textContent = "⏳ Đang tải dữ liệu…"; loi("");
+    try {
+      const vu = await taiHet(() => {
+        let q = sb.from("nvc_v_thieu").select("*").order("tao_luc").order("id");
+        q = theo === "ngay_xe" ? q.gte("ngay_xe", tu).lte("ngay_xe", den)
+          : q.gte("tao_luc", `${tu}T00:00:00+07:00`).lt("tao_luc", `${ngaySau(den)}T00:00:00+07:00`);
+        if (nvc) q = q.eq("nvc", nvc);
+        if (tt === "dong") q = q.eq("trang_thai", "dong");
+        else if (tt === "mo") q = q.in("trang_thai", ["cho_nvc", "cho_kho"]);
+        else if (tt === "") q = q.neq("trang_thai", "huy");
+        return q;
+      });
+      if (!vu.length) { loi("Không có vụ thiếu hàng nào trong khoảng này."); return; }
+      const dong = [];
+      for (let i = 0; i < vu.length; i += 150) {
+        const ids = vu.slice(i, i + 150).map((v) => v.id);
+        dong.push(...await taiHet(() => sb.from("nvc_thieu_dong").select("*").in("vu_id", ids).order("vu_id").order("id")));
+      }
+      nut.textContent = "⏳ Đang dựng file Excel…";
+      const pham = T.kho ? (nvc ? $("thx-nvc").selectedOptions[0].text : "Tất cả nhà xe") : (vu[0].ten_nvc || "");
+      const kq = await window.xuatExcelThieu(vu, dong, { tu, den, theo, pham, tt: $("thx-tt").selectedOptions[0].text, kho: T.kho });
+      $("d-th-xuat").close();
+      toast(`📥 Đã tải ${kq.ten} — ${vu.length} vụ · ${dong.length} mã`, 6000);
+    } catch (er) { loi("Lỗi xuất Excel: " + (er.message || er)); }
+    finally { nut.disabled = false; nut.textContent = "📥 Tải file Excel"; }
   };
 })();

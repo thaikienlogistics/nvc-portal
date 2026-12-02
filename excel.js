@@ -147,14 +147,9 @@
       }
       [5, 9, 14, 13, 26, 38, 18, 8, 8, 22, 22, 12, 13, 13, 14, 22, 14, 28].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
     });
-    const buf = await wb.xlsx.writeBuffer();
     const d = new Date(), p = (n) => String(n).padStart(2, "0");
     const ten = `${(tenNvc || "NVC").replace(/[^A-Za-z0-9]/g, "_")}_${p(d.getDate())}${p(d.getMonth() + 1)}${d.getFullYear()}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.xlsx`;
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-    a.download = ten;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    await taiFile(wb, ten);
     return { ten, so_sheet: wb.worksheets.length, so_don: ds.length };
   }
   function dongTong(ws, r, cuoiGop, cKg, cM3, kg, m3, soCot) {
@@ -168,5 +163,116 @@
     row.height = 22;
     return r;
   }
+  async function taiFile(wb, ten) {
+    const buf = await wb.xlsx.writeBuffer();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    a.download = ten;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+
+  // ⚠ BẢNG KÊ THIẾU HÀNG (chốt cuối tháng / đối chiếu với nhà xe): sheet chi tiết — mỗi mã thiếu 1 dòng, lọc được từng cột,
+  // dòng TỔNG CỘNG bằng công thức — + sheet tổng hợp theo nhà xe (số mã theo từng cách xử lý, tiền bồi thường).
+  const XL_TEN = { bu_hang: "Giao bù hàng", boi_thuong: "Bồi thường tiền", tra_hang: "Trả hàng", du_hang: "Đã giao đủ", kho_bu: "Kho bù cho quán" };
+  const TT_TEN = { cho_nvc: "Chờ nhà xe xử lý", cho_kho: "Chờ kho xác nhận", dong: "Đã xong", huy: "Đã huỷ" };
+  const TT_MAU = { cho_nvc: "E3F2FD", cho_kho: "FFF4DC", dong: "E8F6EE", huy: "EEEEEE" };
+  const luc = (s) => { if (!s) return ""; const d = new Date(s), p = (n) => String(n).padStart(2, "0"); return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+  const so = (x) => (x == null || x === "" ? null : Number(x));
+  const khoXn = (d) => (d.xl_ben === "kho" && d.kho_xn === "dong_y" ? "Kho chốt" : d.kho_xn === "dong_y" ? "Đồng ý"
+    : d.kho_xn === "khong" ? "Không đồng ý" : d.xu_ly ? "Chờ kho xác nhận" : "");
+  const khongDau = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d");
+  function dongTong(ws, cot, mau) {
+    const r = ws.addRow([]);
+    r.height = 20;
+    for (let k = 1; k <= cot; k++) {
+      const c = r.getCell(k); c.border = VIEN; c.fill = NEN(nhat(mau, 0.75)); c.font = { bold: true };
+    }
+    return r;
+  }
+
+  async function xuatThieu(dsVu, dsDong, o) {
+    await taiThuVien();
+    const wb = new window.ExcelJS.Workbook();
+    wb.creator = "Đơn giao nhà xe";
+    const MAU = "B45309";
+    const vu = new Map(dsVu.map((v) => [v.id, v]));
+    const dong = dsDong.filter((d) => vu.has(d.vu_id)).sort((a, b) => {
+      const x = vu.get(a.vu_id), y = vu.get(b.vu_id);
+      return (x.ten_nvc || "").localeCompare(y.ten_nvc || "") || String(x.tao_luc).localeCompare(String(y.tao_luc)) || a.vu_id - b.vu_id || a.id - b.id;
+    });
+    const khoang = `${o.theo === "ngay_xe" ? "Ngày giao xe" : "Ngày báo thiếu"} ${vn(o.tu)} → ${vn(o.den)}`;
+
+    const COT = ["STT", "Mã vụ", "Nhà xe", "Ngày báo", "Bên báo", "Ngày giao xe", "Phiếu chốt", "Mã bill", "Quán", "File nguồn", "Mã hàng",
+      "Tên hàng", "SL thiếu", "ĐVT", "Cách xử lý", "SL xử lý", "Tiền bồi thường", "Ghi chú xử lý", "Người chọn xử lý", "Kho xác nhận",
+      "Ghi chú kho", "Trạng thái vụ", "Ngày đóng"];
+    const ws = wb.addWorksheet("Bảng kê thiếu hàng", { views: [{ state: "frozen", ySplit: 4 }] });
+    tieuDe(ws, "W", `BẢNG KÊ THIẾU HÀNG — ${o.pham}`, MAU,
+      `${khoang} · ${o.tt} · ${dsVu.length} vụ · ${dong.length} mã · xuất lúc ${bayGio()}`, nhat(MAU, 0.85), MAU, false);
+    hangTieuDe(ws, COT, MAU);
+    let tongSl = 0, tongTien = 0;
+    dong.forEach((d, i) => {
+      const v = vu.get(d.vu_id), tien = d.xu_ly === "boi_thuong" ? so(d.tien) : null;
+      tongSl += Number(d.sl) || 0; tongTien += tien || 0;
+      const r = ws.addRow([i + 1, v.ma, v.ten_nvc, luc(v.tao_luc), v.tao_ben === "nvc" ? "Nhà xe" : "Kho", vn(v.ngay_xe), v.ma_chot, d.mb, d.quan,
+        d.nguon, d.ma_hang, d.hang, so(d.sl), d.dvt, XL_TEN[d.xu_ly] || "Chưa xử lý",
+        ["bu_hang", "tra_hang", "kho_bu"].includes(d.xu_ly) ? so(d.sl_xu_ly) : null, tien, d.nvc_ghi_chu,
+        d.nvc_nguoi ? `${d.xl_ben === "kho" ? "Kho · " : ""}${d.nvc_nguoi}${d.nvc_luc ? " · " + luc(d.nvc_luc) : ""}` : "",
+        khoXn(d), d.kho_ghi_chu, TT_TEN[v.trang_thai] || v.trang_thai, luc(v.dong_luc)]);
+      r.eachCell({ includeEmpty: true }, (c, k) => {
+        c.border = VIEN; c.alignment = { vertical: "middle", wrapText: [9, 10, 12, 18, 21].includes(k) };
+      });
+      [13, 16].forEach((k) => { r.getCell(k).numFmt = "#,##0.##"; });
+      r.getCell(17).numFmt = "#,##0";
+      r.getCell(22).fill = NEN(TT_MAU[v.trang_thai] || "FFFFFF");
+      if (!d.xu_ly) r.getCell(15).font = { color: { argb: "FF1B4FB0" }, bold: true };
+      if (d.kho_xn === "khong") r.getCell(20).font = { color: { argb: "FFC62828" }, bold: true };
+    });
+    const t = dongTong(ws, COT.length, MAU), n0 = 5, n1 = 4 + dong.length;
+    t.getCell(2).value = "TỔNG CỘNG";
+    t.getCell(13).value = { formula: `SUM(M${n0}:M${n1})`, result: tongSl }; t.getCell(13).numFmt = "#,##0.##";
+    t.getCell(17).value = { formula: `SUM(Q${n0}:Q${n1})`, result: tongTien }; t.getCell(17).numFmt = "#,##0";
+    ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: COT.length } };
+    [5, 17, 12, 15, 8, 11, 13, 17, 26, 24, 15, 30, 9, 7, 16, 9, 14, 24, 24, 15, 22, 16, 15].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+
+    const COT2 = ["Nhà xe", "Số vụ", "Số mã", "Mã đã xong", "Mã chưa xong", "Giao bù (mã)", "Bồi thường (mã)", "Tiền bồi thường",
+      "Trả hàng (mã)", "Đã giao đủ (mã)", "Kho bù cho quán (mã)", "Kho tự chốt (mã)", "Chưa xử lý (mã)"];
+    const ws2 = wb.addWorksheet("Tổng hợp nhà xe", { views: [{ state: "frozen", ySplit: 4 }] });
+    tieuDe(ws2, "M", `TỔNG HỢP THIẾU HÀNG THEO NHÀ XE — ${o.pham}`, MAU, `${khoang} · ${o.tt} · xuất lúc ${bayGio()}`, nhat(MAU, 0.85), MAU, false);
+    hangTieuDe(ws2, COT2, MAU);
+    const g = new Map();
+    dong.forEach((d) => {
+      const v = vu.get(d.vu_id), k = v.ten_nvc || v.nvc;
+      if (!g.has(k)) g.set(k, { vu: new Set(), ma: 0, xong: 0, bu_hang: 0, boi_thuong: 0, tien: 0, tra_hang: 0, du_hang: 0, kho_bu: 0, chot: 0, chua: 0 });
+      const x = g.get(k);
+      x.vu.add(v.id); x.ma++;
+      if (d.kho_xn === "dong_y") x.xong++;
+      if (d.xu_ly) x[d.xu_ly]++; else x.chua++;
+      if (d.xu_ly === "boi_thuong") x.tien += Number(d.tien) || 0;
+      if (d.xl_ben === "kho" && d.kho_xn === "dong_y") x.chot++;
+    });
+    const cong = Array(COT2.length + 1).fill(0);
+    [...g.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([k, x]) => {
+      const hang = [k, x.vu.size, x.ma, x.xong, x.ma - x.xong, x.bu_hang, x.boi_thuong, x.tien, x.tra_hang, x.du_hang, x.kho_bu, x.chot, x.chua];
+      hang.forEach((v, i) => { if (i) cong[i + 1] += v; });
+      const r = ws2.addRow(hang);
+      r.eachCell({ includeEmpty: true }, (c) => { c.border = VIEN; c.alignment = { vertical: "middle" }; });
+      r.getCell(8).numFmt = "#,##0";
+      if (x.ma - x.xong) r.getCell(5).font = { color: { argb: "FFC62828" }, bold: true };
+    });
+    const t2 = dongTong(ws2, COT2.length, MAU), m1 = 4 + g.size;
+    t2.getCell(1).value = "TỔNG CỘNG";
+    for (let k = 2; k <= COT2.length; k++) {
+      const c = String.fromCharCode(64 + k);
+      t2.getCell(k).value = { formula: `SUM(${c}5:${c}${m1})`, result: cong[k] };
+      if (k === 8) t2.getCell(k).numFmt = "#,##0";
+    }
+    [22, 8, 8, 11, 12, 12, 14, 15, 12, 13, 17, 14, 14].forEach((w, i) => { ws2.getColumn(i + 1).width = w; });
+
+    const ten = `BangKe_ThieuHang_${khongDau(o.pham).replace(/[^A-Za-z0-9]+/g, "_")}_${o.tu}_${o.den}.xlsx`;
+    await taiFile(wb, ten);
+    return { ten, so_vu: dsVu.length, so_ma: dong.length };
+  }
   window.xuatExcelNvc = xuat;
+  window.xuatExcelThieu = xuatThieu;
 })();
