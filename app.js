@@ -763,6 +763,22 @@
   // Đợi mọi script nạp xong (thieu.js sau app.js) — mạng tải tệp chậm mà Supabase trả lời nhanh thì vaoApp gọi thieuVao chưa có
   document.addEventListener("DOMContentLoaded", async () => {
     if (!CFG.url || !CFG.anonKey) { hienDn("Trang chưa cài kết nối (config.js)"); return; }
+    // 📱 Quét QR kho gửi: link #dn=<base64url {u, p}> → đăng nhập thẳng, xoá ngay khỏi thanh địa chỉ (phần sau # không gửi
+    // lên máy chủ). Kho "Đổi mật khẩu" = QR cũ hết hiệu lực.
+    const m = location.hash.match(/^#dn=([\w-]+)/);
+    if (m) {
+      history.replaceState(null, "", location.pathname + location.search);
+      try {
+        const s = m[1].replace(/-/g, "+").replace(/_/g, "/");
+        const { u, p } = JSON.parse(decodeURIComponent(escape(atob(s + "=".repeat((4 - (s.length % 4)) % 4)))));
+        await sb.auth.signOut();
+        const { error } = await sb.auth.signInWithPassword({ email: `${u}@nvc.local`, password: p });
+        if (error) { hienDn("Mã QR đã hết hiệu lực (kho đã đổi mật khẩu) — xin kho mã QR mới"); return; }
+        try { localStorage.setItem("nvc-u", u); } catch (er) { /* */ }
+        vaoApp();
+        return;
+      } catch (e) { hienDn("Mã QR không đúng — xin kho mã QR mới"); return; }
+    }
     const { data } = await sb.auth.getSession();
     if (data.session) vaoApp(); else hienDn();
   });
