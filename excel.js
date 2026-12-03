@@ -182,7 +182,7 @@
   const khoXn = (d) => (d.xl_ben === "kho" && d.kho_xn === "dong_y" ? "Kho chốt" : d.kho_xn === "dong_y" ? "Đồng ý"
     : d.kho_xn === "khong" ? "Không đồng ý" : d.xu_ly ? "Chờ kho xác nhận" : "");
   const khongDau = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d");
-  function dongTong(ws, cot, mau) {
+  function dongTongThieu(ws, cot, mau) {           // dòng tổng bảng kê thiếu hàng — KHÁC dongTong (trùng tên thì JS lấy hàm sau, hỏng Excel đơn)
     const r = ws.addRow([]);
     r.height = 20;
     for (let k = 1; k <= cot; k++) {
@@ -228,7 +228,7 @@
       if (!d.xu_ly) r.getCell(15).font = { color: { argb: "FF1B4FB0" }, bold: true };
       if (d.kho_xn === "khong") r.getCell(20).font = { color: { argb: "FFC62828" }, bold: true };
     });
-    const t = dongTong(ws, COT.length, MAU), n0 = 5, n1 = 4 + dong.length;
+    const t = dongTongThieu(ws, COT.length, MAU), n0 = 5, n1 = 4 + dong.length;
     t.getCell(2).value = "TỔNG CỘNG";
     t.getCell(13).value = { formula: `SUM(M${n0}:M${n1})`, result: tongSl }; t.getCell(13).numFmt = "#,##0.##";
     t.getCell(17).value = { formula: `SUM(Q${n0}:Q${n1})`, result: tongTien }; t.getCell(17).numFmt = "#,##0";
@@ -260,7 +260,7 @@
       r.getCell(8).numFmt = "#,##0";
       if (x.ma - x.xong) r.getCell(5).font = { color: { argb: "FFC62828" }, bold: true };
     });
-    const t2 = dongTong(ws2, COT2.length, MAU), m1 = 4 + g.size;
+    const t2 = dongTongThieu(ws2, COT2.length, MAU), m1 = 4 + g.size;
     t2.getCell(1).value = "TỔNG CỘNG";
     for (let k = 2; k <= COT2.length; k++) {
       const c = String.fromCharCode(64 + k);
