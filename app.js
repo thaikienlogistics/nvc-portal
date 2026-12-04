@@ -365,7 +365,9 @@
     cb.onclick = (e) => chonDon(r.id, cb.checked, e.shiftKey);
     o("c-cb").appendChild(cb);
     o("c-stt", String(stt));
-    o("c-mb mb", d.mb || "—", d.mb);
+    // tên file đơn (Pending Dry 07-12-2026…) dưới mã bill → biết bill nằm trong file nào
+    const tenF = (d.f || "").replace(/\.xls[xm]?$/i, "");
+    o("c-mb mb", d.mb || "—", [d.mb, d.f].filter(Boolean).join("\n")).appendChild(el("small", "f", tenF));
     const q = o("c-q", null, [d.q, d.g1, d.g2].filter(Boolean).join("\n"));
     q.appendChild(el("b", "ten", d.q || "(không tên)"));
     if (d.g1 || d.g2) q.appendChild(el("span", "ghi", " 📝"));
@@ -382,7 +384,7 @@
     if (phs.length) ttc.appendChild(el("span", "ph-" + phs[0].trang_thai, " 💬"));
     const phu = o("c-phu");
     if (tt !== "da") { phu.appendChild(chip()); phu.appendChild(document.createTextNode(" ")); }
-    phu.appendChild(document.createTextNode([d.mb, d.kv, ht, d.nq && d.nq !== r.ngay_xe ? `giao quán ${vn(d.nq).slice(0, 5)}` : ""]
+    phu.appendChild(document.createTextNode([d.mb, d.kv, ht, d.nq && d.nq !== r.ngay_xe ? `giao quán ${vn(d.nq).slice(0, 5)}` : "", tenF]
       .filter(Boolean).join(" · ")));
     if (phs.length) phu.appendChild(el("span", "ph-" + phs[0].trang_thai, " · " + phChu));
     if (tt === "doi" && r.cu) { const ct = chuDoi(r); if (ct) row.appendChild(el("div", "doi-chi-tiet", `Đổi: ${ct}`)); }
